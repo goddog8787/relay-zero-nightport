@@ -1,167 +1,95 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#080f15">
-<meta name="description" content="Relay Zero. A first-person demolition game in a rain-soaked cargo port.">
-<title>RELAY ZERO | Nightport</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23090f15'/%3E%3Cpath d='M12 17h28l12 15-12 15H12l12-15z' fill='%2365f5d5'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a short first-person historical rescue story set during the Normandy landings.">
+<title>FIRST LIGHT | Omaha, 1944</title>
+<link rel="preload" href="./omaha.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="./omaha.css">
+<style>[hidden]{display:none!important}</style>
 </head>
 <body>
 <main id="app" data-screen="title">
   <div id="viewport" aria-hidden="true"></div>
-  <div class="title-art" aria-hidden="true"></div>
-  <div id="shade" aria-hidden="true"></div>
-  <header class="topbar">
-    <div class="wordmark"><span class="mark" aria-hidden="true"></span>RELAY<span>//</span>ZERO</div>
-    <button id="gear" class="small-btn" type="button" data-i18n="settings">Settings</button>
-  </header>
-  <section id="title" class="title-screen" aria-labelledby="heading">
-    <div class="eyebrow"><i></i> CHAPTER ZERO <span id="modeBadge" data-i18n="mode">DEMOLITION</span></div>
-    <h1 id="heading">RELAY<br><em>ZERO<span>.</span></em></h1>
-    <h2 data-i18n="nightport">NIGHTPORT</h2>
-    <p data-i18n="intro">Plant or defuse a signal charge in a cargo port under lockdown. Send a holographic replay of your movement to draw the drones away.</p>
-    <div id="gameModes" class="game-modes" role="group" data-i18n-aria="gameMode" aria-label="Game mode">
-      <button type="button" data-game-mode="demolition" aria-pressed="true" data-i18n="modeDemolition">Demolition</button>
-      <button type="button" data-game-mode="survival" aria-pressed="false" data-i18n="modeSurvival">Survival</button>
-    </div>
-    <div class="title-actions">
-      <button id="start" class="primary" type="button" data-i18n="play">Play Demolition</button>
-      <button id="help" class="secondary" type="button" data-i18n="controls">Controls</button>
-    </div>
-    <div id="startup" role="status"></div>
+  <div id="cover" aria-hidden="true"></div>
+  <header id="mast"><span class="wordmark"><i></i> FIRST LIGHT</span><button id="settingsButton" class="outline" type="button" data-t="settings">Settings</button></header>
+  <section id="home" aria-labelledby="name">
+    <p class="eyebrow" data-t="titleDate">NORMANDY · 6 JUNE 1944</p>
+    <h1 id="name">FIRST<br><em>LIGHT.</em></h1>
+    <h2 data-t="subtitle">OMAHA BEACH</h2>
+    <p class="intro" data-t="intro">The ramp is about to drop. Get two men to the aid post and carry their names off Omaha Beach.</p>
+    <div class="actions"><button id="play" type="button" class="accent" data-t="play">Play Chapter Zero</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
-  <footer class="title-foot">
-    <span id="modeSummary" data-i18n="bestThree">Best of 3 rounds</span><span data-i18n="solo">Solo vs drones</span>
-    <span id="best" hidden></span><span class="title-input" data-i18n="input">Mouse &amp; keyboard · Touch</span>
-  </footer>
-  <section id="hud" hidden data-i18n-aria="combatHud" aria-label="Combat HUD">
-    <div class="mission glass">
-      <small id="roundLabel">ATTACK · ROUND 1</small>
-      <strong id="objective">Plant at Site A or B</strong>
-      <div id="distance"></div>
-    </div>
-    <div id="scorePanel" class="score glass">
-      <div class="score-total"><b id="ourScore">0</b><strong id="timer">01:30</strong><b id="theirScore">0</b></div>
-      <div class="score-labels"><span id="ourLabel" data-i18n="you">YOU</span><span id="clockLabel">ROUND</span><span id="theirLabel" data-i18n="drones">DRONES</span></div>
-    </div>
-    <div class="combat-top"><span id="fps">— FPS</span><button id="pause" class="small-btn" data-i18n-aria="pause" aria-label="Pause">Ⅱ</button></div>
-    <div class="radar glass"><canvas id="map" width="144" height="144" data-i18n-aria="minimap" aria-label="Minimap"></canvas></div>
-    <div class="target" id="target" hidden><span aria-hidden="true">◆</span><b id="targetText">A</b></div>
-    <div class="target" id="targetAlt" hidden><span aria-hidden="true">◆</span><b id="targetAltText">B</b></div>
-    <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
-    <div id="hitmark" aria-hidden="true">×</div>
-    <div id="damageReadout" aria-hidden="true"></div>
-    <div id="notice" aria-live="polite"></div>
-    <div id="hurt" aria-hidden="true"></div>
-    <div id="blast" aria-hidden="true"></div>
-    <div class="interaction glass" id="interaction" hidden><strong id="interactText"></strong><div class="capture"><i id="captureBar"></i></div></div>
-    <div class="health glass"><small data-i18n="health">HEALTH</small><div><strong id="hp">100</strong><span> / 100</span></div><div class="hp-track"><i id="hpBar"></i></div></div>
-    <div class="echo glass"><small data-i18n="echo">ECHO DECOY</small><strong id="echoState">X · READY</strong></div>
-    <div class="ammo glass"><small id="weaponName">R-09 PULSE RIFLE</small><div><strong id="ammo">30</strong><span id="reserve"> / 180</span></div><small id="reload-label">R Reload · Q Swap</small></div>
+  <footer id="homeFoot"><span data-t="shortGame">3–5 minute chapter</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
+  <section id="hud" hidden aria-label="Game HUD">
+    <div class="mission"><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
+    <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-aria="pause">Ⅱ</button></div>
+    <div id="rec" hidden aria-hidden="true">● REC</div>
+    <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">OMAHA BEACH</b></div>
+    <div id="focus" aria-hidden="true"></div>
+    <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
+    <div id="spoken" aria-live="polite"></div>
+    <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
+    <div class="stress"><span data-t="composure">COMPOSURE</span><div><i id="nerve"></i></div></div>
+    <div id="rescues"><strong id="count">0 / 2</strong><span data-t="evacuated">ASSISTED</span></div>
+    <div id="danger" aria-hidden="true"></div>
     <div id="touch" hidden>
-      <div id="tilt" data-i18n-aria="lookArea" aria-label="Look area"></div>
+      <div id="look" aria-hidden="true"></div>
       <div id="touchLayer">
-        <div id="stick" class="touch-control" data-control="stick" data-i18n-aria="moveStick" aria-label="Movement stick"><i></i></div>
-        <button id="touchJump" class="touch-control" data-control="touchJump" data-i18n="jump" type="button">Jump</button>
-        <button id="touchADS" class="touch-control" data-control="touchADS" data-i18n="aim" aria-pressed="false" type="button">Aim</button>
-        <button id="touchSwap" class="touch-control" data-control="touchSwap" data-i18n="swap" type="button">Swap</button>
-        <button id="touchReload" class="touch-control" data-control="touchReload" data-i18n="reload" type="button">Reload</button>
-        <button id="touchEcho" class="touch-control" data-control="touchEcho" data-i18n="decoy" type="button">Echo</button>
-        <button id="fire" class="touch-control" data-control="fire" data-i18n="fire" type="button">Fire</button>
-        <button id="touchAction" class="touch-control" data-control="touchAction" hidden type="button">Hold to plant</button>
+        <div id="stick" class="touch-control stick" data-t-aria="move" aria-label="Move"><i></i></div>
+        <button id="assist" class="touch-control assist" type="button" data-t="assist">Assist</button>
+        <button id="steady" class="touch-control steady" type="button" data-t="steady">Steady</button>
       </div>
     </div>
   </section>
-  <dialog id="rotateGate" aria-labelledby="rotateHeading">
-    <div class="rotation-figure" aria-hidden="true"><i></i></div>
-    <h2 id="rotateHeading" data-i18n="rotateHeading">Turn your phone sideways</h2>
-    <p data-i18n="rotateHint">The match starts when your screen switches to landscape. Enable auto-rotate if the screen stays upright.</p>
-    <button id="rotateCancel" type="button" class="secondary" data-i18n="back">Back</button>
+  <dialog id="rotate" aria-labelledby="rotateTitle">
+    <div class="phone" aria-hidden="true"></div><h2 id="rotateTitle" data-t="rotate">Turn your phone sideways</h2>
+    <p data-t="rotateHelp">The chapter starts when your screen is in landscape. Turn on auto-rotate if it stays upright.</p>
+    <button class="outline" data-close type="button" data-t="back">Back</button>
   </dialog>
-  <dialog id="modal">
-    <form method="dialog" id="panel">
-      <button value="close" class="close" data-i18n-aria="close" aria-label="Close">×</button>
-      <div id="settings" class="dialog-section" hidden>
-        <h2 data-i18n="settings">Settings</h2>
-        <div class="setting-tabs" role="group" data-i18n-aria="settings" aria-label="Settings">
-          <button type="button" data-tab="general" aria-pressed="true" data-i18n="general">General</button>
-          <button type="button" data-tab="inputSettings" aria-pressed="false" data-i18n="aimSettings">Aim</button>
-          <button type="button" data-tab="touchSettings" aria-pressed="false" data-i18n="touchTab">Touch</button>
-          <button type="button" data-tab="display" aria-pressed="false" data-i18n="display">Display</button>
-        </div>
-        <div id="general" class="settings-grid">
-          <label for="lang" data-i18n="language">Language</label><select id="lang"><option value="en">English</option><option value="zh">繁體中文</option></select>
-          <label for="audio" data-i18n="sound">Sound effects</label><input id="audio" type="checkbox" checked>
-          <label for="volume" data-i18n="volume">Volume</label><div class="range"><input id="volume" type="range" min="0" max="100" step="5" value="75"><output for="volume"></output></div>
-        </div>
-        <div id="inputSettings" class="settings-grid" hidden>
-          <label for="sensitivity" data-i18n="mouseSensitivity">Mouse sensitivity</label><div class="range"><input id="sensitivity" type="range" min="25" max="250" step="5" value="100"><output for="sensitivity"></output></div>
-          <label for="touchSensitivity" data-i18n="touchSensitivity">Touch sensitivity</label><div class="range"><input id="touchSensitivity" type="range" min="25" max="250" step="5" value="110"><output for="touchSensitivity"></output></div>
-          <label for="adsSensitivity" data-i18n="adsSensitivity">Aim-down-sights sensitivity</label><div class="range"><input id="adsSensitivity" type="range" min="20" max="125" step="5" value="55"><output for="adsSensitivity"></output></div>
-          <label for="adsMode" data-i18n="adsMode">Mouse aim-down-sights</label><select id="adsMode"><option value="hold" data-i18n="hold">Hold</option><option value="toggle" data-i18n="toggle">Toggle</option></select>
-          <label for="invertY" data-i18n="invertY">Invert vertical aim</label><input id="invertY" type="checkbox">
-          <label for="fireLook" data-i18n="fireLook">Drag Fire to aim</label><input id="fireLook" type="checkbox" checked>
-          <label for="gyro" data-i18n="gyro">Gyroscope</label><select id="gyro"><option value="off" data-i18n="off">Off</option><option value="on" data-i18n="alwaysOn">Always on</option><option value="ads" data-i18n="adsOnly">When aiming</option></select>
-          <label for="gyroSensitivity" data-i18n="gyroSensitivity">Gyro sensitivity</label><div class="range"><input id="gyroSensitivity" type="range" min="25" max="250" step="5" value="90"><output for="gyroSensitivity"></output></div>
-          <label for="gyroAxes" data-i18n="gyroAxes">Gyro axis mapping</label>
-          <select id="gyroAxes"><option value="corrected" data-i18n="gyroCorrected">Corrected</option><option value="alternate" data-i18n="gyroAlternate">Alternate</option></select>
-          <p class="setting-status" id="gyroStatus" role="status"></p>
-        </div>
-        <div id="touchSettings" class="settings-grid" hidden>
-          <label for="leftHanded" data-i18n="leftHanded">Left-handed touch layout</label><input id="leftHanded" type="checkbox">
-          <button id="editTouchLayout" type="button" class="secondary dialog-cta" data-i18n="editTouchLayout">Edit button layout</button>
-        </div>
-        <div id="display" class="settings-grid" hidden>
-          <label for="quality" data-i18n="graphics">Graphics</label><select id="quality"><option value="auto" data-i18n="auto">Auto</option><option value="high" data-i18n="high">High</option><option value="ultra" data-i18n="ultra">Ultra</option><option value="balanced" data-i18n="balanced">Balanced</option><option value="fast" data-i18n="fast">High FPS</option></select>
-          <label for="fov" data-i18n="fov">Field of view</label><div class="range"><input id="fov" type="range" min="50" max="94" step="1" value="65"><output for="fov"></output></div>
-          <label for="damageNumbers" data-i18n="damageNumbers">Damage numbers</label><input id="damageNumbers" type="checkbox" checked>
-          <label for="showFps" data-i18n="showFps">Show FPS</label><input id="showFps" type="checkbox" checked>
-          <label for="reducedMotion" data-i18n="reducedMotion">Reduce flashes and camera sway</label><input id="reducedMotion" type="checkbox">
-          <button id="fullscreen" type="button" class="secondary dialog-cta" data-i18n="fullscreen">Toggle fullscreen</button>
-          <p id="displayStatus" class="setting-status" role="status"></p>
-        </div>
-        <div class="settings-footer"><button id="resetSettings" type="button" class="secondary" data-i18n="reset">Restore defaults</button><button value="close" class="primary" data-i18n="done">Done</button></div>
-      </div>
-      <div id="layoutEditor" class="dialog-section" hidden>
-        <h2 data-i18n="editTouchLayout">Edit button layout</h2>
-        <p class="layout-help" data-i18n="layoutHelp">Drag each control to move it. Select a control to change its size.</p>
-        <div id="layoutOrientations" class="setting-tabs" role="group" data-i18n-aria="layoutOrientation" aria-label="Screen orientation">
-          <button type="button" data-orientation="portrait" aria-pressed="true" data-i18n="portrait">Portrait</button>
-          <button type="button" data-orientation="landscape" aria-pressed="false" data-i18n="landscape">Landscape</button>
-        </div>
-        <div id="layoutStage" class="layout-stage" role="group" data-i18n-aria="layoutPreview" aria-label="Button layout preview"></div>
-        <div class="settings-grid layout-fields">
-          <label for="layoutSelection" data-i18n="layoutSelected">Selected control</label><select id="layoutSelection"></select>
-          <label for="layoutSize" data-i18n="layoutSize">Control size</label><div class="range"><input id="layoutSize" type="range" min="60" max="180" step="5" value="100"><output for="layoutSize">100%</output></div>
-          <label for="layoutPadding" data-i18n="layoutPadding">Extra joystick range</label><div class="range"><input id="layoutPadding" type="range" min="0" max="64" step="2" value="18"><output for="layoutPadding">18 px</output></div>
-        </div>
-        <div class="layout-footer">
-          <button id="layoutReset" type="button" class="secondary" data-i18n="layoutReset">Reset this layout</button>
-          <button id="layoutBack" type="button" class="secondary" data-i18n="cancel">Cancel</button>
-          <button id="layoutSave" type="button" class="primary" data-i18n="layoutSave">Save</button>
-        </div>
-      </div>
-      <div id="controls" class="dialog-section" hidden>
-        <h2 data-i18n="controls">Controls</h2>
-        <dl><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd data-i18n="move">Move</dd><dt data-i18n="mouseButtons">Mouse / LMB / RMB</dt><dd data-i18n="mouseActions">Look / Fire / Aim</dd><dt><kbd>Shift</kbd> / <kbd>Space</kbd></dt><dd data-i18n="sprintJump">Sprint / Jump</dd><dt><kbd>R</kbd> / <kbd>Q</kbd></dt><dd data-i18n="reloadSwap">Reload / Swap</dd><dt><kbd>E</kbd> / <kbd>X</kbd></dt><dd data-i18n="plantEcho">Plant or defuse / Echo</dd><dt><kbd>Esc</kbd></dt><dd data-i18n="pause">Pause</dd></dl>
-        <p data-i18n="touchHelp">On touchscreens, use the movement stick and swipe the play area to look. Hold and drag Fire to aim while shooting.</p>
-        <p data-i18n="echoHelp">Echo replays your recent movement as a decoy. Use it to pull drones away from the charge.</p>
-        <button value="close" class="primary dialog-cta" data-i18n="back">Back</button>
-      </div>
-      <div id="brief" class="dialog-section" hidden>
-        <h2 data-i18n="paused">Paused</h2><p id="pauseHint"></p>
-        <div class="dialog-actions"><button id="resume" type="button" class="primary" data-i18n="resume">Resume</button><button id="pauseSettings" type="button" class="secondary" data-i18n="settings">Settings</button><button id="exit" type="button" class="secondary" data-i18n="mainMenu">Main menu</button></div>
-      </div>
-      <div id="summary" class="dialog-section" hidden>
-        <h2 id="resultHeading"></h2><p id="resultDetail"></p>
-        <div class="dialog-actions"><button id="retry" type="button" class="primary">Next round</button><button id="home" type="button" class="secondary" data-i18n="mainMenu">Main menu</button></div>
-      </div>
-    </form>
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle" data-t="settings">Settings</h2>
+    <div class="fields">
+      <label for="language" data-t="language">Language</label><select id="language"><option value="en">English</option><option value="zh">繁體中文</option></select>
+      <label for="quality" data-t="quality">Graphics</label><select id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="fast" data-t="fast">High FPS</option></select>
+      <label for="sound" data-t="sound">Audio</label><input id="sound" type="checkbox" checked>
+      <label for="sensitivity" data-t="sensitivity">Look sensitivity</label><input id="sensitivity" type="range" min="35" max="225" step="5" value="100">
+      <label for="gyro" data-t="gyro">Gyroscope</label><select id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
+      <label for="padding" data-t="padding">Extra joystick range</label><input id="padding" type="range" min="0" max="64" step="2" value="18">
+      <label for="motion" data-t="motion">Reduce camera shake</label><input id="motion" type="checkbox">
+    </div>
+    <p id="gyroStatus" role="status"></p><button class="accent" data-close type="button" data-t="done">Done</button>
+  </dialog>
+  <dialog id="controls" aria-labelledby="controlsTitle">
+    <h2 id="controlsTitle" data-t="controls">Controls</h2>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="holdAssist">Hold to assist or interact</dd><dt>Space</dt><dd data-t="holdSteady">Hold to steady yourself</dd></dl>
+    <p data-t="controlHelp">On phones, hold the left stick to move and swipe the right side to look. You can hold Assist and move at the same time.</p>
+    <button class="accent" data-close type="button" data-t="back">Back</button>
+  </dialog>
+  <dialog id="paused" aria-labelledby="pauseTitle">
+    <h2 id="pauseTitle" data-t="paused">Chapter paused</h2>
+    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+  </dialog>
+  <dialog id="history" aria-labelledby="historyTitle">
+    <h2 id="historyTitle" data-t="history">Historical notes</h2>
+    <p data-t="historyFact">On 6 June 1944, the first American waves reached Omaha Beach at 06:30. Cold seas and heavy losses marked the opening of the landings.</p>
+    <p data-t="historyCare">U.S. Army accounts describe medics rescuing men from the surf and turning a rock formation into a makeshift aid station.</p>
+    <p data-t="historyFiction">The runner, wounded men, places within this level and the condensed timeline are fictional. They represent one small story within a much larger historical event.</p>
+    <ul class="source-list">
+      <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/d-day-timeline">The National WWII Museum · D-Day Timeline</a></li>
+      <li><a target="_blank" rel="noopener" href="https://www.army.mil/article/277010/first_infantry_division_medics_in_action_d_day_6_june_1944">U.S. Army · First Infantry Division Medics in Action</a></li>
+      <li><a target="_blank" rel="noopener" href="https://www.history.navy.mil/content/history/nhhc/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1944/overlord.html">U.S. Naval History and Heritage Command · Operation Overlord</a></li>
+    </ul>
+    <button class="accent" data-close type="button" data-t="back">Back</button>
+  </dialog>
+  <dialog id="result" aria-labelledby="resultTitle">
+    <p class="eyebrow" data-t="endTag">CHAPTER ZERO COMPLETE</p>
+    <h2 id="resultTitle" data-t="ending">Two names made it ashore.</h2>
+    <p id="endingText"></p>
+    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b>2 / 2</b><span data-t="evacuated">ASSISTED</span></div><div><b id="resultLetter"></b><span data-t="letter">LETTER</span></div></div>
+    <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
   </dialog>
 </main>
-<script type="module" src="./main.js"></script>
+<script type="module" src="./campaign.js"></script>
 </body>
 </html>

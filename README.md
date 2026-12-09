@@ -1,10 +1,9 @@
-# Relay Zero | Nightport · 夜港協議
+# FIRST LIGHT: Omaha · 奧馬哈：天光初現
 
-A browser FPS with Demolition and four-wave Survival.
+A short historical first-person rescue story set on June 6, 1944.
 
-- Desktop: WASD to move, mouse to aim, left click to fire, R to reload, Q to swap, E to interact, and X for Echo.
-- Touch: turn the device sideways when prompted. Use Settings → Touch to customize the HUD and Settings → Aim to adjust gyroscope controls.
+[Play Chapter Zero](https://goddog8787.github.io/relay-zero-nightport/)
 
-The game is static and uses relative asset URLs. Serve this folder over HTTP for local testing. GitHub Pages publishes the root of the main branch over HTTPS.
+WASD to move, mouse or arrow keys to look, E to assist, and Space to steady. Phones use a joystick and swipe controls after rotating into landscape.
 
-Three.js is included with its MIT license in `vendor/LICENSE`.
+This is a new standalone level built from the earlier Relay Zero web project. The historical date, landing setting, and improvised aid are grounded in sources linked in the game. The playable characters and mission are fictional. The opening uses a lightweight Canvas renderer and upgrades to WebGL 2 where supported. Three.js is supplied under its MIT license in `vendor/LICENSE`. See `TRIPO.md` for the current model setup.
