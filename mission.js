@@ -17,6 +17,9 @@ export function ground(x,z){
   return .035*Math.sin(x*.38)*Math.sin(z*.16)+Math.max(0,z-59)*.037 +
     Math.max(0,z-90)*.032+Math.sin(x*.063)*Math.max(0,z-68)*.022;
 }
+export function beachSurface(x,z){
+  return ground(x,z)-Math.max(0,-z)*.025;
+}
 export function targets(s){
   if(s.phase==='rescue'){
     if(s.carrying)return ['station'];
@@ -56,8 +59,10 @@ export function step(s,dt,input){
   const speed=(s.carrying?1.08:input.steady?2.25:3.1)*(s.z<-5?(.78-.13*s.tide):1);
   const move=Math.min(1,Math.hypot(input.x,input.z));
   s.move=move;
-  s.x=clamp(s.x+input.x*speed*dt,-extent.x,extent.x);
-  s.z=clamp(s.z+input.z*speed*dt,-34,extent.front);
+  const x=clamp(s.x+input.x*speed*dt,-extent.x,extent.x);
+  const z=clamp(s.z+input.z*speed*dt,-34,extent.front);
+  if(s.physics)s.physics.move(s,x-s.x,z-s.z,dt);
+  else {s.x=x;s.z=z;}
   if(s.time>=s.nextShock&&s.phase!=='done'){
     s.nextShock=s.time+11.7+(Math.sin(s.time*.84)+1)*2.4;
     s.shake=input.steady?.12:.43;

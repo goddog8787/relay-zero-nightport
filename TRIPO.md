@@ -1,13 +1,12 @@
-# First Light · Omaha — Tripo asset slots
+# First Light · Omaha — Tripo assets
 
-The shipped chapter uses the project's own procedural stand-ins. The empty configuration does not constitute Tripo usage or evidence.
+The playable chapter includes a coastal scene derived from the supplied `coastal defense bunker 3d model.zip` FBX export. It ships as `assets/coast.glb` with about 11,400 triangles and three embedded material textures. `assets/coast-collision.bin` supplies the Rapier mesh, and `assets/coast.webp` supplies the Canvas view.
 
-| Slot | Asset | Triangle budget | Placement |
-| --- | --- | ---: | --- |
-| boat | Worn 1944 American landing craft, open interior | 8,000–12,000 | Opening scene |
-| aidCrate | Canvas-covered medical supply chest | 1,000–2,500 | Aid post |
-| dispatch | Canvas dispatch pouch with a simple flap | 700–1,600 | Interactable carrying the names |
+| Slot | Asset | Placement |
+| --- | --- | --- |
+| coast | Coastal terrain scene from the supplied export | Near the end of the chapter |
+| boat | Procedural landing craft | Opening scene |
+| aidCrate | Procedural medical supply chest | Aid post |
+| dispatch | Procedural dispatch pouch | Interactable carrying the names |
 
-Generate from period references you have permission to use. Export a self-contained GLB with no compressed geometry extensions and a 512 or 1024 px texture. Put the models in `dist/assets/` and add, for example, `"dispatch":{"file":"./assets/dispatch.glb","yaw":0}` to `dist/tripo-omaha.json`. The model swaps in when WebGL is ready. The Canvas renderer keeps the local proxy.
-
-Keep the Tripo project link, the generation and reduction settings screenshot, the exported file name and a screenshot of the asset actually used in the game. Record the use of Three.js, ChatGPT and generated concept artwork separately.
+The boat, aid crate, and dispatch pouch can be swapped for self-contained GLB files through `tripo-omaha.json`. Keep the original Tripo project link and generation record to document provenance for the Game Jam.

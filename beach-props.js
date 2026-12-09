@@ -1,5 +1,10 @@
 import {locations,ground} from './mission.js';
 
+export const bunkerSite={x:22,z:82,scale:1.12,heightScale:1.32};
+export const crates=[[-9,53],[-11,54],[13,100],[18,103],[10,31]].map(([x,z])=>({
+  x,z,y:ground(x,z)+.245,w:.63,h:.49,d:.49,color:'#7a6349'
+}));
+
 export function objects(){
   const props=[];
   const add=(x,z,w,h,d,color,kind='box')=>props.push({x,z,w,h,d,color,kind,y:ground(x,z)+h/2});
@@ -18,13 +23,12 @@ export function objects(){
   }
   for(let i=0;i<10;i++){
     const x=-58+i*13,z=82+random()*18,h=4+random()*5;
-    add(x,z,11+random()*7,h,11+random()*14,['#777a5c','#757958','#7a7e62'][i%3],'cliff');
+    const w=11+random()*7,d=11+random()*14;
+    if(Math.abs(x-bunkerSite.x)<12||Math.abs(x-locations.shelter.x)<8)continue;
+    add(x,z,w,h,d,['#777a5c','#757958','#7a7e62'][i%3],'cliff');
   }
   for(const [x,z,w,h,d] of [[-12,49,2.6,.98,2.1],[-7.5,49,2.1,.62,1.9],[-11,53,1.7,.85,2.1],[17,98,1.9,.88,1.65],[20,102,2.5,1.18,2.1]]){
     add(x,z,w,h,d,'#807d67','rock');
-  }
-  for(const [x,z] of [[-9,53],[-11,54],[13,100],[18,103],[-8,59]]){
-    add(x,z,.63,.49,.49,'#7a6349','crate');
   }
   return props;
 }

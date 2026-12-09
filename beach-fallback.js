@@ -1,7 +1,8 @@
-import {objects,people} from './beach-props.js';
+import {bunkerSite,crates,objects,people} from './beach-props.js';
 import {ground,project,locations} from './mission.js';
 
 const scenery=objects();
+let coastImage;
 const faces=[
   [[0,3,2,1],.75],[[4,5,6,7],.95],[[0,4,7,3],.79],[[1,2,6,5],.85],
   [[3,7,6,2],1.13]
@@ -15,6 +16,10 @@ function tint(color,light,depth){
 }
 export function createCanvas(container){
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{alpha:false});
+  if(!coastImage){
+    coastImage=new Image();
+    coastImage.src=new URL('./assets/coast.webp',import.meta.url);
+  }
   container.append(canvas);
   let w=1,h=1,scale=1;
   function resize(caps){
@@ -79,6 +84,7 @@ export function createCanvas(container){
       }
     }
     for(const o of scenery)submit(o);
+    for(const o of state.crates??crates)submit(o);
     function item(x,y,z,width,height,depth,color){submit({x,y,z,w:width,h:height,d:depth,color});}
     function person(x,z,pose,color){
       const y=ground(x,z);
@@ -133,7 +139,22 @@ export function createCanvas(container){
       item(x,cam.y-.51,z,.67,.79,.57,'#727358');
     }
     draw.sort((a,b)=>b.d-a.d);
-    for(const f of draw)shape(f.p,tint(f.color,f.light,f.d));
+    const coast=to(bunkerSite.x,ground(bunkerSite.x,bunkerSite.z),bunkerSite.z);
+    const showCoast=coastImage.complete&&coastImage.naturalWidth>0&&coast?.depth>7;
+    const coastWidth=coast?.scale*18;
+    let coastDrawn=false;
+    function paintCoast(){
+      const height=coastWidth*coastImage.naturalHeight/coastImage.naturalWidth;
+      c.globalAlpha=Math.max(.26,1-coast.depth*.0065);
+      c.drawImage(coastImage,coast.x-coastWidth/2,coast.y-height*.81,coastWidth,height);
+      c.globalAlpha=1;
+      coastDrawn=true;
+    }
+    for(const f of draw){
+      if(showCoast&&!coastDrawn&&f.d<coast.depth)paintCoast();
+      shape(f.p,tint(f.color,f.light,f.d));
+    }
+    if(showCoast&&!coastDrawn)paintCoast();
     if(state.phase==='boat'){
       const f=c.createLinearGradient(0,h*.82,0,h);
       f.addColorStop(0,'#333e3b00');f.addColorStop(1,'#132826bc');c.fillStyle=f;c.fillRect(0,h*.82,w,h*.18);
