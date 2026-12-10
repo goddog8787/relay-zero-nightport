@@ -1,12 +1,7 @@
-# First Light · Omaha — Tripo assets
+# First Light · Omaha coastal assets
 
-The playable chapter includes a coastal scene derived from the supplied `coastal defense bunker 3d model.zip` FBX export. It ships as `assets/coast.glb` with about 11,400 triangles and three embedded material textures. `assets/coast-collision.bin` supplies the Rapier mesh, and `assets/coast.webp` supplies the Canvas view.
+The artist-supplied coastal FBX contained an entire scene on a rectangular base. The game extracts three raised details with their original UVs and PBR maps. The resulting asset is `assets/strand-props.glb`. The WebGL renderer instances the meshes across the beach according to the shared layout in `littoral.js`. Rapier uses simple colliders on the playable part of the beach.
 
-| Slot | Asset | Placement |
-| --- | --- | --- |
-| coast | Coastal terrain scene from the supplied export | Near the end of the chapter |
-| boat | Procedural landing craft | Opening scene |
-| aidCrate | Procedural medical supply chest | Aid post |
-| dispatch | Procedural dispatch pouch | Interactable carrying the names |
+The sand, bank, sky and breaking-wave textures are derived from supplied visual references. The bank follows a continuous relief mesh. Instanced ironwork, pebbles, grass and timber supplement the imported details. The ocean shader animates swells, wave normals, foam and sky highlights. A lighter Canvas renderer uses the same shoreline layout.
 
-The boat, aid crate, and dispatch pouch can be swapped for self-contained GLB files through `tripo-omaha.json`. Keep the original Tripo project link and generation record to document provenance for the Game Jam.
+The landing craft, aid chest, and dispatch pouch have additional optional GLB slots in `tripo-omaha.json`.

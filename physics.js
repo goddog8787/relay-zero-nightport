@@ -1,35 +1,11 @@
 import RAPIER from './vendor/rapier/rapier.mjs';
-import {beachSurface,ground} from './mission.js';
-import {bunkerSite,crates} from './beach-props.js';
+import {beachSurface} from './mission.js';
+import {crates} from './beach-props.js';
+
+import {flotsam} from './littoral.js';
 
 const radius=.29,halfHeight=.51,centerY=radius+halfHeight;
 let ready;
-let coastGeometry;
-
-async function loadCoastGeometry(){
-  const response=await fetch(new URL('./assets/coast-collision.bin',import.meta.url));
-  if(!response.ok)throw new Error('Coastal collision mesh unavailable');
-  const data=new DataView(await response.arrayBuffer());
-  const count=data.getUint32(0,true),faces=data.getUint32(4,true);
-  const vertices=new Float32Array(count*3),triangles=new Uint32Array(faces);
-  const {x,z,scale,heightScale}=bunkerSite;
-  const y=ground(x,z)-.17;
-  let offset=8;
-  for(let i=0;i<vertices.length;i+=3){
-    vertices[i]=x-data.getFloat32(offset,true)*scale;
-    vertices[i+1]=y+data.getFloat32(offset+4,true)*heightScale;
-    vertices[i+2]=z+data.getFloat32(offset+8,true)*scale;
-    offset+=12;
-  }
-  for(let i=0;i<faces;i+=3){
-    triangles[i]=data.getUint16(offset,true);
-    triangles[i+1]=data.getUint16(offset+4,true);
-    triangles[i+2]=data.getUint16(offset+2,true);
-    offset+=6;
-  }
-  return {vertices,triangles};
-}
-
 function addTerrain(world){
   const columns=53,rows=77,spacing=2;
   const vertices=new Float32Array(columns*rows*3);
@@ -51,11 +27,15 @@ function addTerrain(world){
 
 export async function createPhysics(){
   ready??=RAPIER.init();
-  coastGeometry??=loadCoastGeometry().catch(()=>null);
-  const [,coast]=await Promise.all([ready,coastGeometry]);
+  await ready;
   const world=new RAPIER.World({x:0,y:-9.81,z:0});
   addTerrain(world);
-  if(coast)world.createCollider(RAPIER.ColliderDesc.trimesh(coast.vertices,coast.triangles).setFriction(.84));
+  for(const {x,z,scale,kind} of flotsam){
+    if(Math.abs(x)>46||z>108)continue;
+    const half=(kind==='post'?.12:kind==='Debris'?.72:.42)*scale;
+    world.createCollider(RAPIER.ColliderDesc.cylinder(.46*scale,half)
+      .setTranslation(x,beachSurface(x,z)+.39*scale,z));
+  }
 
   const cargo=crates.map(({x,y,z,w,h,d})=>{
     const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()

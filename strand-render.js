@@ -1,0 +1,251 @@
+import * as T from './vendor/three.module.min.js';
+import {beachSurface} from './mission.js';
+import {bankPoint,flotsam,sunDirection} from './littoral.js';
+import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
+
+function imageMap(name,color=false,mirror=false){
+  const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href);
+  map.wrapS=map.wrapT=mirror?T.MirroredRepeatWrapping:T.RepeatWrapping;
+  map.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;
+  map.anisotropy=4;
+  return map;
+}
+const atmosphere=`
+  uniform sampler2D cloudMap;
+  uniform vec3 sunDir;
+  vec3 cloudLight(vec3 d){
+    float h=max(.0,d.y);
+    vec2 uv=d.xz/(.48+h)*.48+vec2(.36,.41);
+    vec3 cloud=texture2D(cloudMap,uv).rgb;
+    float luma=dot(cloud,vec3(.24,.66,.10));
+    vec3 sky=mix(vec3(.50,.57,.61),cloud*(.74+.52*luma),smoothstep(0.,.31,h));
+    float facing=max(dot(d,sunDir),0.);
+    return sky+vec3(.83,.64,.38)*pow(facing,19.)+vec3(2.1,1.85,1.5)*smoothstep(.995,.9995,facing);
+  }
+  float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
+`;
+const worldVertex=`
+  varying vec3 wp;
+  void main(){wp=(modelMatrix*vec4(position,1.)).xyz;
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}
+`;
+const outputChunks=`
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+`;
+
+export function buildCoast(scene,ready){
+  const cloud=imageMap('cloudbank.webp',true,true),sand=imageMap('strand.webp',true);
+  const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
+  const lace=imageMap('lace.webp',false,true);
+  const shared={foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
+    field:{value:noise},clock:{value:0},boatZ:{value:-63}};
+  const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
+    uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
+    fragmentShader:`varying vec3 wp;${atmosphere}
+    void main(){gl_FragColor=vec4(cloudLight(normalize(wp-cameraPosition)),1.);
+    ${outputChunks}
+    }`}));
+  sky.renderOrder=-2;scene.add(sky);
+
+  const seabed=new T.PlaneGeometry(840,260,210,100);
+  seabed.rotateX(-Math.PI/2);
+  const pos=seabed.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i)+53;
+    pos.setXYZ(i,x,beachSurface(-x,z),z);
+  }
+  seabed.computeVertexNormals();
+  const landMat=new T.MeshStandardMaterial({color:0xffffff,map:sand,roughness:.88});
+  landMat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,shared);
+    shader.vertexShader='varying vec3 beachPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nbeachPos=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 beachPos; uniform sampler2D field;\n'+atmosphere+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 bp=beachPos.xz;
+      float basin=texture2D(field,bp*.026).r*.63+texture2D(field,bp*.073+vec2(.32,.11)).r*.37;
+      float coastDist=bp.y-shoreLine(bp.x);
+      float wet=max(1.-smoothstep(-1.,14.,coastDist),
+         smoothstep(.54,.67,basin)*(1.-smoothstep(37.,87.,coastDist)));
+      float pools=smoothstep(.60,.69,basin)*(1.-smoothstep(32.,78.,coastDist));
+      vec3 grit=texture2D(map,bp*.40).rgb;
+      vec3 gravel=texture2D(map,mat2(.81,.59,-.59,.81)*bp*.155).rgb;
+      diffuseColor.rgb*=mix(grit,gravel,.28)*mix(vec3(.96,.97,1.0),vec3(.38,.47,.54),wet)*(.84+.37*basin);
+    `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+      '#include <roughnessmap_fragment>\nroughnessFactor=mix(.94,.13,max(wet*.74,pools));');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(cameraPosition-beachPos);
+      vec3 N=normalize(vec3((texture2D(field,bp*.18).g-.5)*.10,1.,(texture2D(field,bp*.18).b-.5)*.10));
+      vec3 reflected=reflect(-eye,N);
+      float fresnel=pow(1.-max(dot(eye,N),0.),3.);
+      outgoingLight=mix(outgoingLight,cloudLight(reflected),(.12+.68*fresnel)*max(pools,wet*.48));
+      #include <opaque_fragment>
+    `);
+  };
+  const beach=new T.Mesh(seabed,landMat);beach.receiveShadow=true;scene.add(beach);
+
+  const oceanGeo=new T.PlaneGeometry(920,475,164,106);
+  oceanGeo.rotateX(-Math.PI/2);oceanGeo.translate(0,0,-226);
+  const waterMat=new T.ShaderMaterial({uniforms:shared,transparent:true,depthWrite:false,
+    vertexShader:`uniform float clock;varying vec3 wp;
+    void main(){
+      wp=position;
+      float swell=sin(wp.z*.53+sin(wp.x*.069)*.9-clock*1.24)*.085+
+        sin(wp.x*.27+wp.z*.32-clock*.87)*.038;
+      wp.y=.07+swell*smoothstep(5.,18.,-wp.z+9.);
+      gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+    }`,
+    fragmentShader:`varying vec3 wp;uniform float clock;uniform sampler2D field;uniform float boatZ;uniform sampler2D foamMap;
+    ${atmosphere}
+    void main(){
+      vec2 p=wp.xz;float t=clock;float d=shoreLine(p.x)-p.y;
+      vec3 macro=texture2D(field,p*.056+vec2(t*.004,-t*.011)).rgb;
+      float runup=1.45*sin(t*.82+p.x*.075)+macro.r*2.;
+      if(d+runup<0.)discard;
+      float viewDist=length(wp-cameraPosition);
+      vec2 fine=texture2D(field,p*.36+vec2(-t*.013,-t*.03)).gb-.5;
+      vec2 detail=texture2D(field,p*vec2(.14,.27)+vec2(t*.018,t*.008)).gb-.5;
+      float phase=p.y*.74+sin(p.x*.17+p.y*.08)*.95+sin(p.x*.057-p.y*.105)*1.63+macro.r*3.9-t*1.45;
+      float fade=1.-smoothstep(45.,186.,viewDist);
+      vec3 n=normalize(vec3((macro.g-.5)*.34+detail.x*.52+fine.x*.32*fade,
+        1.,cos(phase)*.125+detail.y*.52+fine.y*.36*fade));
+      vec3 eye=normalize(cameraPosition-wp);
+      vec3 ray=reflect(-eye,n);
+      float f=.10+.57*pow(1.-max(dot(eye,n),0.),3.7);
+      vec3 body=mix(vec3(.074,.163,.15),vec3(.016,.063,.077),smoothstep(0.,48.,d));
+      vec3 col=mix(body*(.83+.28*macro.r),cloudLight(ray),f);
+      float glint=pow(max(dot(n,normalize(eye+sunDir)),0.),mix(67.,180.,fade));
+      col+=vec3(1.88,1.57,1.12)*glint;
+      float shadow=exp(-(p.x*p.x/8.41)-(p.y-boatZ)*(p.y-boatZ)/44.89);
+      col*=1.-.48*shadow;
+      float band=.5+.5*sin(phase);
+      float lace=texture2D(field,p*.28+vec2(t*.004,-t*.017)).r;
+      float strands=texture2D(foamMap,p*vec2(.21,.34)+vec2(t*.012,-t*.028)+macro.gb*.06).r;
+      float breaker=smoothstep(.72,.999,band)*(.31+.69*(1.-smoothstep(3.,37.,d)));
+      float rim=1.-smoothstep(.13,1.1,abs(d+runup-.43));
+      float patches=smoothstep(.39,.68,macro.r+.13*sin(p.x*.29+p.y*.16));
+      float foam=clamp((breaker*(.28+patches)+rim)*(.08+strands*1.83+lace*.21),0.,1.);
+      col=mix(col,vec3(.83,.87,.86),foam);
+      col=mix(col,vec3(.38,.46,.49),smoothstep(85.,390.,viewDist)*.68);
+      gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
+      ${outputChunks}
+    }`});
+  const water=new T.Mesh(oceanGeo,waterMat);water.renderOrder=1;scene.add(water);
+  makeFragments(scene,sand);
+  makeShips(scene);
+  makeBluff(scene,cliff);
+  const shadows=makeShoreObjects(scene);
+  let alive=true;
+  new GLTFLoader().load(new URL('./assets/strand-props.glb',import.meta.url).href,gltf=>{
+    for(const model of gltf.scene.children){
+      if(alive){
+        instanceProps(scene,model.geometry,model.material,flotsam.filter(p=>p.kind===model.name),2.12);
+      }else{model.geometry.dispose();model.material.dispose();}
+    }
+    if(alive)ready();
+  });
+  return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;
+    shared.boatZ.value=state.phase==='boat'?state.z:-31;},
+    dispose(){alive=false;for(const t of [cloud,sand,noise,cliff,lace,shadows])t.dispose();}};
+}
+
+function makeBluff(scene,map){
+  const positions=[],uv=[],indices=[];
+  const rows=8,cols=342;
+  for(let i=0;i<=cols;i++)for(let j=0;j<=rows;j++){
+    const p=bankPoint(-423+i*2.5,j/rows);
+    positions.push(-p.x,p.y,p.z);uv.push(p.u,j/rows);
+    if(i&&j){const d=i*(rows+1)+j,a=d-rows-2;indices.push(a,d-1,d,a,d,a+1);}
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(indices);g.computeVertexNormals();
+  const mat=new T.MeshLambertMaterial({map,color:0xe0dbcf,side:T.DoubleSide});
+  const m=new T.Mesh(g,mat);m.receiveShadow=true;scene.add(m);
+}
+
+function instanceProps(scene,geometry,material,list,factor=1){
+  const batch=new T.InstancedMesh(geometry,material,list.length),o=new T.Object3D();
+  list.forEach((p,i)=>{
+    o.position.set(-p.x,beachSurface(p.x,p.z)-.035,p.z);
+    o.rotation.y=p.yaw;o.scale.setScalar(p.scale*factor);o.updateMatrix();batch.setMatrixAt(i,o.matrix);
+  });
+  batch.castShadow=batch.receiveShadow=true;scene.add(batch);return batch;
+}
+function makeShoreObjects(scene){
+  const rust=new T.MeshStandardMaterial({color:0x534239,metalness:.57,roughness:.69});
+  const iron=flotsam.filter(p=>p.kind==='iron'),box=new T.BoxGeometry();
+  const beams=new T.InstancedMesh(box,rust,iron.length*9);
+  const root=new T.Object3D(),axis=new T.Object3D(),part=new T.Object3D();
+  let i=0;
+  for(const p of iron){
+    root.position.set(-p.x,beachSurface(p.x,p.z)+.72*p.scale,p.z);root.scale.setScalar(p.scale);root.rotation.y=p.yaw;root.updateMatrix();
+    for(let j=0;j<3;j++){
+      axis.rotation.set(0,j*2.094,.84+(j%2)*.12,'YXZ');axis.updateMatrix();
+      for(const side of [-1,0,1]){
+        part.position.set(side*.073,0,0);part.scale.set(side?.025:.14,2.05,side?.145:.029);part.updateMatrix();
+        const matrix=root.matrix.clone().multiply(axis.matrix).multiply(part.matrix);beams.setMatrixAt(i++,matrix);
+      }
+    }
+  }
+  beams.castShadow=beams.receiveShadow=true;scene.add(beams);
+  const log=new T.CylinderGeometry(.12,.15,1.72,9);log.translate(0,.65,0);log.rotateZ(.27);
+  instanceProps(scene,log,new T.MeshStandardMaterial({color:0x645440,roughness:.93}),flotsam.filter(p=>p.kind==='post'));
+  const c=document.createElement('canvas');c.width=c.height=48;
+  const ctx=c.getContext('2d'),grad=ctx.createRadialGradient(24,24,1,24,24,24);
+  grad.addColorStop(0,'rgba(32,25,22,.56)');grad.addColorStop(.5,'rgba(41,32,25,.26)');grad.addColorStop(1,'rgba(46,39,29,0)');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,48,48);
+  const tex=new T.CanvasTexture(c),g=new T.PlaneGeometry(3.15,1.9);g.rotateX(-Math.PI/2);
+  const contacts=new T.InstancedMesh(g,new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),flotsam.length);
+  const o=new T.Object3D();
+  flotsam.forEach((p,i)=>{
+    o.position.set(-p.x-.32,beachSurface(p.x,p.z)+.018,p.z+.39);o.rotation.y=.54;
+    o.scale.setScalar(p.scale);o.updateMatrix();contacts.setMatrixAt(i,o.matrix);
+  });
+  scene.add(contacts);return tex;
+}
+
+function makeFragments(scene,texture){
+  let seed=19044;
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const stone=new T.DodecahedronGeometry(1,0);
+  const material=new T.MeshStandardMaterial({color:0x9b8f7e,roughness:.95,map:texture});
+  const pebbles=new T.InstancedMesh(stone,material,1450);
+  const o=new T.Object3D(),color=new T.Color();
+  for(let i=0;i<pebbles.count;i++){
+    const x=(random()-.5)*206;
+    const z=(i%4===0?16:85)+9*Math.sin(x*.036)+Math.sin(x*.13)*3+(random()-.5)*(i%3===0?54:9);
+    const size=.07+random()**3*.43;
+    o.position.set(-x,beachSurface(x,z)+size*.05,z);
+    o.scale.set(size*(1+random()),size*(.28+random()*.40),size);
+    o.rotation.set(random()*.18,random()*6.28,random()*.22);o.updateMatrix();pebbles.setMatrixAt(i,o.matrix);
+    color.setScalar(.42+random()*.47);pebbles.setColorAt(i,color);
+  }
+  pebbles.receiveShadow=true;scene.add(pebbles);
+  // Dune grass roots follow the toe of the bank, breaking up its outline.
+  const blades=[],colors=[];
+  for(let i=0;i<1850;i++){
+    const x=(random()-.5)*344,z=bankPoint(x,0).z-1-random()**2*14;
+    const y=beachSurface(x,z)-.055,dark=.12+random()*.12;
+    for(let j=0;j<5;j++){
+      const offset=random()*.34-.17,length=.24+random()*.61;
+      blades.push(-x+offset-.038,y,z,-x+offset+.041,y,z+.03,-x+offset+.09+random()*.23,y+length,z+random()*.19);
+      colors.push(dark,.14,.072,dark,.14,.072,.42,.36,.19);
+    }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(blades,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
+}
+
+function makeShips(scene){
+  const mat=new T.MeshLambertMaterial({color:0x657479});
+  const geometry=new T.BoxGeometry();
+  for(const [x,z,scale] of [[-124,-221,.85],[94,-188,.62],[-44,-243,.55],[172,-206,.83]]){
+    const parts=[ [0,.62,0,15,1.15,2.6],[.7,1.52,0,6,.85,2],[-1.5,2.14,0,2.6,.66,1.65],[.5,2.47,.1,.8,1.25,.7],[-4,2.27,0,.09,3.6,.09] ];
+    for(const [ox,oy,oz,w,h,d] of parts){
+      const mesh=new T.Mesh(geometry,mat);mesh.position.set(x+ox*scale,oy*scale,z+oz*scale);mesh.scale.set(w*scale,h*scale,d*scale);scene.add(mesh);
+    }
+  }
+}

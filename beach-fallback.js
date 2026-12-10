@@ -1,14 +1,14 @@
-import {bunkerSite,crates,objects,people} from './beach-props.js';
+import {canvasCoast} from './strand-canvas.js';
+import {crates,people} from './beach-props.js';
 import {ground,project,locations} from './mission.js';
 
-const scenery=objects();
-let coastImage;
+
 const faces=[
   [[0,3,2,1],.75],[[4,5,6,7],.95],[[0,4,7,3],.79],[[1,2,6,5],.85],
   [[3,7,6,2],1.13]
 ];
 const vertices=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-const fieldColors=['#a79b7d','#999478','#9d987d','#8a8d70'];
+
 function tint(color,light,depth){
   const fog=Math.min(.75,depth*.0062);
   const n=parseInt(color.slice(1),16);
@@ -16,10 +16,7 @@ function tint(color,light,depth){
 }
 export function createCanvas(container){
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{alpha:false});
-  if(!coastImage){
-    coastImage=new Image();
-    coastImage.src=new URL('./assets/coast.webp',import.meta.url);
-  }
+  const coast=canvasCoast();
   container.append(canvas);
   let w=1,h=1,scale=1;
   function resize(caps){
@@ -29,47 +26,13 @@ export function createCanvas(container){
   }
   function render(cam,state){
     c.setTransform(scale,0,0,scale,0,0);
-    const focal=h*.5/Math.tan(cam.fov*Math.PI/360);
-    const line=Math.max(0,Math.min(h,h/2+Math.tan(cam.pitch)*focal));
-    const sky=c.createLinearGradient(0,0,0,Math.max(1,line));
-    sky.addColorStop(0,'#536d75');sky.addColorStop(.55,'#879792');sky.addColorStop(1,'#bfc2a6');
-    c.fillStyle=sky;c.fillRect(0,0,w,h);
-    for(let i=0;i<8;i++){
-      const x=((i*173+Math.sin(cam.yaw)*160)%(w+450)+w+450)%(w+450)-180;
-      const y=Math.max(8,line*(.16+i*.102));
-      const spread=100+(i%4)*29;
-      const haze=c.createRadialGradient(x,y,0,x,y,spread);
-      haze.addColorStop(0,i%3===0?'#d0d0ad30':'#30495133');haze.addColorStop(1,'#536d7500');
-      c.save();c.translate(0,y*.68);c.scale(1,.32);
-      c.fillStyle=haze;c.fillRect(x-spread,y-spread,spread*2,spread*2);c.restore();
-    }
-    const terrain=c.createLinearGradient(0,Math.min(h-1,line),0,h);
-    const beach=cam.z>-7||Math.cos(cam.yaw)>.3;
-    terrain.addColorStop(0,beach?'#a5a188':'#859b95');terrain.addColorStop(1,cam.z<-9?'#466a69':'#78725e');
-    c.fillStyle=terrain;c.fillRect(0,line,w,h-line);
+    coast.background(c,cam,w,h,state.time);coast.cliffs(c,cam,w,h);
     const to=(x,y,z)=>project({x,y,z},cam,w,h);
     const shape=(p,color)=>{
       c.beginPath();
       p.forEach(({x,y},i)=>{if(i===0)c.moveTo(x,y);else c.lineTo(x,y);});
       c.closePath();c.fillStyle=color;c.fill();
     };
-    function tile(x,z,dx,dz,color,yOffset=0){
-      const p=[[x,z],[x+dx,z],[x+dx,z+dz],[x,z+dz]].map(([a,b])=>to(a,ground(a,b)+yOffset,b));
-      if(p.every(Boolean))shape(p,color);
-    }
-    const z0=Math.floor(cam.z/7)*7;
-    for(let dz=70;dz>=-49;dz-=7){
-      const z=z0+dz;
-      if(z<-49||z>113)continue;
-      for(let x=-52;x<52;x+=8){
-        const color=z<-10?'#557b782c':z>52?fieldColors[(Math.abs(x/4+z/7))%4|0]:['#a39372','#a59677','#aa9c7c'][Math.abs(x/4+z/7)%3|0];
-        tile(x,z,8,7,color);
-      }
-    }
-    for(let i=0;i<16;i++){
-      const z=-8-(i*2.5)+(state.tide-.5)*3;
-      tile(-54,z,108,.21+(i%3)*.1,i%4===0?'#e1e4c09a':'#c2d5bb42',.055);
-    }
     const draw=[];
     function submit(o){
       const center=to(o.x,o.y,o.z);
@@ -83,7 +46,7 @@ export function createCanvas(container){
         draw.push({p,d:p.reduce((a,b)=>a+b.depth,0)/p.length,light,color:o.color});
       }
     }
-    for(const o of scenery)submit(o);
+    coast.append(cam,w,h,draw);
     for(const o of state.crates??crates)submit(o);
     function item(x,y,z,width,height,depth,color){submit({x,y,z,w:width,h:height,d:depth,color});}
     function person(x,z,pose,color){
@@ -139,22 +102,7 @@ export function createCanvas(container){
       item(x,cam.y-.51,z,.67,.79,.57,'#727358');
     }
     draw.sort((a,b)=>b.d-a.d);
-    const coast=to(bunkerSite.x,ground(bunkerSite.x,bunkerSite.z),bunkerSite.z);
-    const showCoast=coastImage.complete&&coastImage.naturalWidth>0&&coast?.depth>7;
-    const coastWidth=coast?.scale*18;
-    let coastDrawn=false;
-    function paintCoast(){
-      const height=coastWidth*coastImage.naturalHeight/coastImage.naturalWidth;
-      c.globalAlpha=Math.max(.26,1-coast.depth*.0065);
-      c.drawImage(coastImage,coast.x-coastWidth/2,coast.y-height*.81,coastWidth,height);
-      c.globalAlpha=1;
-      coastDrawn=true;
-    }
-    for(const f of draw){
-      if(showCoast&&!coastDrawn&&f.d<coast.depth)paintCoast();
-      shape(f.p,tint(f.color,f.light,f.d));
-    }
-    if(showCoast&&!coastDrawn)paintCoast();
+    for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
     if(state.phase==='boat'){
       const f=c.createLinearGradient(0,h*.82,0,h);
       f.addColorStop(0,'#333e3b00');f.addColorStop(1,'#132826bc');c.fillStyle=f;c.fillRect(0,h*.82,w,h*.18);

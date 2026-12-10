@@ -90,6 +90,14 @@
     <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
   </dialog>
 </main>
-<script type="module" src="./campaign.js"></script>
+<script type="importmap">
+{"imports":{
+  "./beach.js":"./beach.js?v=tideline2",
+  "./beach-fallback.js":"./beach-fallback.js?v=tideline2",
+  "./beach-props.js":"./beach-props.js?v=tideline2",
+  "./physics.js":"./physics.js?v=tideline2"
+}}
+</script>
+<script type="module" src="./campaign.js?v=tideline2"></script>
 </body>
 </html>
