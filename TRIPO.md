@@ -1,7 +1,9 @@
-# First Light · Omaha coastal assets
+# First Light · Greyhaven Pier
 
-The artist-supplied coastal FBX contained an entire scene on a rectangular base. The game extracts three raised details with their original UVs and PBR maps. The resulting asset is `assets/strand-props.glb`. The WebGL renderer instances the meshes across the beach according to the shared layout in `littoral.js`. Rapier uses simple colliders on the playable part of the beach.
+The coastal FBX supplied by the artist contained a scene on a rectangular base. Three details with original UVs and PBR maps are in `assets/strand-props.glb`. The renderer instances them along the coast. Sand, bluffs, clouds and breaking-wave textures draw on the supplied references.
 
-The sand, bank, sky and breaking-wave textures are derived from supplied visual references. The bank follows a continuous relief mesh. Instanced ironwork, pebbles, grass and timber supplement the imported details. The ocean shader animates swells, wave normals, foam and sky highlights. A lighter Canvas renderer uses the same shoreline layout.
+Seven wooden landing craft ride the animated water surface. Rapier applies buoyancy at four points on each hull. The same pier layout defines the visible deck, its ramp, the lift gate, mooring posts and collision geometry.
 
-Seven wooden craft approach together. Four buoyancy points on each Rapier hull sample the animated sea surface. Directional illustrated passenger cutouts share a texture atlas, and the crew leave the ramp in staggered rows. The player’s landing craft, aid chest, and dispatch pouch have additional optional GLB slots in `tripo-omaha.json`.
+The infantry are original three-dimensional meshes. The close model has 15,536 triangles and the distance model has 3,496. Their fabric, kit, skin and helmet textures were baked from our earlier crew artwork. The browser shares geometry across figures and animates them individually. The Graphics setting changes the switching distance between the two meshes. The compatibility renderer uses directional character images.
+
+The original optional single-file GLB overrides for the player’s boat and the two dockside supplies remain available through `tripo-omaha.json`.

@@ -2,10 +2,12 @@ import {createLaunches} from './launch-render.js';
 import {buildCoast} from './strand-render.js';
 import {sunDirection} from './littoral.js';
 import * as T from './vendor/three.module.min.js';
-import {ground,locations} from './mission.js';
-import {crates,people} from './beach-props.js';
+import {ground} from './mission.js';
+import {createHarbor} from './harbor-render.js';
+import {createCarriedProp} from './carried-prop.js';
+import {crates} from './beach-props.js';
 
-const block=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),scrub=new T.IcosahedronGeometry(1,0);
+const block=new T.BoxGeometry();
 const materials=new Map();
 let patina;
 function mat(color){
@@ -28,34 +30,6 @@ function box(parent,x,y,z,w,h,d,color,geometry=block){
   const mesh=new T.Mesh(geometry,mat(color));
   mesh.castShadow=mesh.receiveShadow=true;
   mesh.position.set(-x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);return mesh;
-}
-const oval=new T.SphereGeometry(.5,12,10);
-const cloth=new T.CapsuleGeometry(.46,.48,3,10);cloth.scale(1,1/1.4,1);
-function soldier(scene,x,z,down=false){
-  const group=new T.Group();group.position.set(-x,ground(x,z),z);scene.add(group);
-  const body=new T.Group();group.add(body);
-  box(body,0,.94,0,.54,.66,.38,'#686653',cloth);
-  box(body,0,.66,0,.45,.25,.31,'#4b4d3c',cloth);
-  box(body,0,1.38,.035,.28,.34,.26,'#997b61',oval);
-  box(body,0,1.48,0,.37,.22,.33,'#555c48',oval);
-  box(body,0,1.44,.018,.41,.07,.38,'#4b5140',oval);
-  for(const sign of [-1,1]){
-    box(body,sign*.135,.34,0,.23,.67,.24,'#5b5946',cloth);
-    box(body,sign*.14,.095,.055,.21,.19,.32,'#453f35',cloth);
-    const arm=box(body,sign*.298,.96,0,.175,.49,.19,'#696752',cloth);
-    arm.rotation.z=sign*.14;
-    box(body,sign*.32,.71,.046,.14,.22,.145,'#91775f',oval);
-    box(body,sign*.16,.78,.147,.14,.15,.084,'#77735a');
-  }
-  box(body,0,.98,-.187,.38,.43,.23,'#817960',cloth);
-  box(body,0,1.16,-.20,.49,.13,.15,'#918467',cloth);
-  if(down){body.rotation.x=Math.PI*.48;body.position.set(0,.31,-.44);}
-  return group;
-}
-function markerBand(scene,x,z,color){
-  const y=ground(x,z);
-  const disc=new T.Mesh(new T.RingGeometry(1.26,1.34,32),new T.MeshBasicMaterial({color,transparent:true,opacity:.37,side:T.DoubleSide,depthWrite:false}));
-  disc.rotation.x=-Math.PI/2;disc.position.set(-x,y+.035,z);scene.add(disc);return disc;
 }
 function assetAnchor(scene,x,z){
   const a=new T.Group();a.position.set(-x,ground(x,z),z);scene.add(a);return a;
@@ -107,16 +81,12 @@ export function createBeach(container,onLoss){
   const coast=buildCoast(scene,()=>{
     container.dataset.coast='strand';renderer.shadowMap.needsUpdate=true;
   });
-  const flotilla=createLaunches(scene),down=new Map(people.map(o=>[o.id,soldier(scene,o.x,o.z,true)]));
-  soldier(scene,locations.station.x-1,locations.station.z+.8);soldier(scene,locations.shelter.x+1.6,locations.shelter.z+.7);
-  const safe=[soldier(scene,-4.5,21.5,true),soldier(scene,-3.2,21.7,true)];
-  const stone=markerBand(scene,locations.station.x,locations.station.z,0xe9ce99);
-  const trail=markerBand(scene,locations.shelter.x,locations.shelter.z,0xe6e0ab);
-  const pouch=assetAnchor(scene,locations.bag.x,locations.bag.z);
-  const proxy=box(pouch,0,.22,0,.58,.41,.40,'#8c7b51');
-  const letter=assetAnchor(scene,locations.letter.x,locations.letter.z);
-  box(letter,0,.055,0,.29,.10,.19,'#c0aa7b');
-  const cargo=assetAnchor(scene,-6.7,22.5),crate=box(cargo,0,.26,0,.72,.52,.51,'#827256');
+  const flotilla=createLaunches(scene,()=>{container.dataset.infantry='mesh';renderer.shadowMap.needsUpdate=true;});
+  const harbor=createHarbor(scene);
+  scene.add(view);
+  const carried=createCarriedProp(view);
+  const cargo=assetAnchor(scene,13.7,22),crate=box(cargo,0,.26,0,.72,.52,.51,'#827256');
+  const pouch=assetAnchor(scene,14.3,22.1),proxy=box(pouch,0,.22,0,.58,.41,.40,'#8c7b51');
   const crateMeshes=crates.map(p=>box(scene,p.x,p.y,p.z,p.w,p.h,p.d,p.color));
   let shadowX=Infinity,shadowZ=Infinity,shadowTick=-1;
   loadTripo({
@@ -125,12 +95,13 @@ export function createBeach(container,onLoss){
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
   }).catch(()=>{});
   function resize(quality){
+    flotilla.setQuality(quality);
     const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);
     const compact=matchMedia('(pointer: coarse)').matches;
     const cap=quality==='fast'?.85:quality==='high'?(compact?1.48:1.85):(compact?1.03:1.26);
     const budget=quality==='fast'?750000:quality==='high'?(compact?2150000:3300000):(compact?1100000:2000000);
     renderer.setPixelRatio(Math.min(cap,devicePixelRatio,Math.sqrt(budget/(w*h))));
-    const shadowSize=quality==='high'?1024:compact?512:768;
+    const shadowSize=quality==='high'?(compact?1024:2048):compact?512:1024;
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(shadowSize,shadowSize);
     }
@@ -146,11 +117,7 @@ export function createBeach(container,onLoss){
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
     flotilla.update(view,state);
-    for(const [id,mesh] of down)mesh.visible=state.carrying!==id&&!state.saved.includes(id);
-    safe.forEach((mesh,i)=>{mesh.visible=state.saved.length>i;});
-    stone.visible=state.phase==='rescue'||state.phase==='bag';
-    trail.visible=state.phase==='signal';
-    pouch.visible=state.phase==='bag';letter.visible=!state.letter&&state.phase==='rescue';
+    harbor.update(state);carried.update(state,camera.quiet);
     for(let i=0;i<crateMeshes.length;i++){
       const data=state.crates?.[i]??crates[i],mesh=crateMeshes[i];
       mesh.position.set(-data.x,data.y,data.z);
@@ -164,8 +131,8 @@ export function createBeach(container,onLoss){
       sun.position.copy(sun.target.position).add(sunOffset);
       renderer.shadowMap.needsUpdate=true;
     }
-    if(state.time>shadowTick&&(state.z< -17||state.move)){
-      shadowTick=state.time+.13;
+    if(state.time>shadowTick){
+      shadowTick=state.time+.16;
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);
@@ -175,14 +142,14 @@ export function createBeach(container,onLoss){
     root.traverse(obj=>{
       if(!obj.isMesh)return;
       const m=obj.material;
-      if(obj.geometry===block||obj.geometry===rock||obj.geometry===scrub||obj.geometry===oval||obj.geometry===cloth)return;
+      if(obj.geometry===block)return;
       obj.geometry.dispose();
       for(const value of Object.values(m))if(value?.isTexture)value.dispose();
       m.dispose();
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
-    flotilla.dispose();coast.dispose();delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
+    flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }

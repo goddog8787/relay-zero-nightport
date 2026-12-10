@@ -1,4 +1,3 @@
-import {fireCues} from './crossing.js';
 
 export function crossingAudio(ctx,noise){
   const mix=ctx.createGain();mix.gain.value=0;mix.connect(ctx.destination);
@@ -21,22 +20,23 @@ export function crossingAudio(ctx,noise){
     oscillator.connect(gain).connect(panner).connect(mix);oscillator.start(t);oscillator.stop(t+.09);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();panner.disconnect();};
   }
-  function burst(t){
-    for(let i=0;i<4;i++){
+  function burst(t,pan=0,count=4,level=.31){
+    for(let i=0;i<count;i++){
       const at=t+i*.086,src=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
       src.buffer=noise;filter.type='bandpass';filter.frequency.value=890+i*67;filter.Q.value=.72;
-      gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(.31,at+.009);
-      gain.gain.exponentialRampToValueAtTime(.001,at+.095);src.connect(filter).connect(gain).connect(mix);src.start(at,i*.063);src.stop(at+.105);
-      src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();};
+      gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(level,at+.009);
+      gain.gain.exponentialRampToValueAtTime(.001,at+.095);const position=ctx.createStereoPanner?.()??ctx.createGain();if(position.pan)position.pan.value=pan;
+      src.connect(filter).connect(gain).connect(position).connect(mix);src.start(at,i*.063);src.stop(at+.105);
+      src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();position.disconnect();};
     }
   }
   return {
+    volley(pan){burst(ctx.currentTime,pan,5,.32);},reply(){burst(ctx.currentTime,.08,1,.24);},
     reset(){last=-1;active=false;},mute(){active=false;mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
     update(t,onBoat){
       const now=ctx.currentTime;
       if(!active){active=true;mix.gain.setTargetAtTime(.75,now,.13);}
       if(onBoat&&last>=0){
-        for(const cue of fireCues)if(last<cue&&t>=cue&&t-cue<.4)burst(now);
         for(const [at,pan] of knocks)if(last<at&&t>=at&&t-at<.35)knock(now,pan);
       }
       const muffled=t>15.6&&t<17.15;

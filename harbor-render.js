@@ -1,0 +1,273 @@
+import * as T from './vendor/three.module.min.js';
+import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
+import {pier,gateZ,structures,mooringPosts,batteries,deckHeight} from './harbor-layout.js';
+import {beachSurface} from './mission.js';
+import {ease} from './crossing.js';
+
+function fabric() {
+  const c=document.createElement('canvas');c.width=384;c.height=200;
+  const g=c.getContext('2d');g.fillStyle='#d0cbb4';g.fillRect(0,0,384,200);
+  for(let i=0;i<13;i+=2){g.fillStyle='#944b40';g.fillRect(0,i*200/13,384,200/13+1);}
+  const W=157,H=108;g.fillStyle='#3b5260';g.fillRect(0,0,W,H);
+  g.fillStyle='#ded9c6';
+  for(let j=0;j<6;j++)for(let i=0;i<8;i++){
+    const x=(i+.52)*W/8,y=(j+.5)*H/6;g.beginPath();
+    for(let n=0;n<10;n++){const a=n*Math.PI/5-Math.PI/2,r=n%2?2:4.6;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}g.fill();
+  }
+  for(let i=0;i<200;i+=2){g.fillStyle='rgba(49,43,36,.055)';g.fillRect(0,i,384,1);}
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
+}
+function weatherMap(){
+  const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d'),im=g.createImageData(160,160);
+  let seed=31;for(let y=0;y<160;y++)for(let x=0;x<160;x++){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    const stain=8*Math.sin(x*.2+Math.cos(y*.07))+7*Math.cos(y*.09+x*.05);
+    const val=198+((seed>>>24)-127)*.20+stain-(y%39<2?15:0);
+    im.data.set([val,val*.975,val*.919,255],4*(y*160+x));
+  }
+  g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t;
+}
+const coord=(x,y,z)=>new T.Vector3(-x,y,z);
+export function createHarbor(scene) {
+  const wood=new T.TextureLoader().load(new URL('./assets/wet-deck.webp',import.meta.url).href);
+  wood.colorSpace=T.SRGBColorSpace;wood.anisotropy=8;
+  const oak=new T.TextureLoader().load(new URL('./assets/quay-oak.webp',import.meta.url).href);
+  const grain=new T.TextureLoader().load(new URL('./assets/quay-grain.webp',import.meta.url).href);
+  oak.colorSpace=T.SRGBColorSpace;
+  for(const map of [oak,grain]){map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8;}
+  const concrete=weatherMap(),flagTex=fabric();
+  const standard=(color,roughness,metalness=0,map=null)=>new T.MeshStandardMaterial({color,roughness,metalness,map});
+  const mats={
+    plank:standard('#e3e0d5',.68,0,oak),timber:standard('#83765f',.88,0,wood),
+    stone:standard('#aaafa1',.92,0,concrete),iron:standard('#424b48',.57,.48),
+    rust:standard('#837054',.77,.30,concrete),blue:standard('#596e71',.71,.28),
+    rope:standard('#9f8c68',.98),dark:standard('#262f2c',.91),roof:standard('#67797a',.59,.43),
+    lamp:new T.MeshBasicMaterial({color:'#ffcf85'}),side:standard('#bfc2b0',.75,0,concrete)
+  };
+  mats.plank.normalMap=grain;mats.plank.normalScale.set(.68,.68);
+  const box=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,28),ball=new T.SphereGeometry(1,24,14);
+  const parts=new Map(),o=new T.Object3D(),Y=new T.Vector3(0,1,0);
+  function put(proto,mat,at,scale,rot=[0,0,0],align=null){
+    const g=proto.index?proto.toNonIndexed():proto.clone();
+    if(mat===mats.plank){
+      const uv=g.attributes.uv,offset=.17*Math.sin(at.z*9.41),v=(at.z*1.27)%1;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*1.5+offset,v+.21*uv.getY(i));
+    }
+    o.position.copy(at);o.scale.set(...scale);
+    if(align)o.quaternion.copy(align);else o.rotation.set(...rot);
+    o.updateMatrix();g.applyMatrix4(o.matrix);
+    if(!parts.has(mat))parts.set(mat,[]);parts.get(mat).push(g);
+  }
+  function block(mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){put(box,mat,coord(x,y,z),[w,h,d],[rx,ry,rz]);}
+  function cylinder(mat,x,y,z,r,h){put(round,mat,coord(x,y,z),[r,h,r]);}
+  function beam(mat,a,b,r,rect=false){
+    const v=coord(...a),w=coord(...b),dir=w.clone().sub(v),len=dir.length();
+    const align=new T.Quaternion().setFromUnitVectors(Y,dir.normalize());
+    put(rect?box:round,mat,v.add(w).multiplyScalar(.5),[r,len,r],[0,0,0],align);
+  }
+  function cable(a,b,sag,r,mat=mats.rope){
+    const A=coord(...a),B=coord(...b),C=A.clone().lerp(B,.5);C.y-=sag;
+    const g=new T.TubeGeometry(new T.QuadraticBezierCurve3(A,C,B),22,r,8,false);
+    put(g,mat,new T.Vector3(),[1,1,1]);g.dispose();
+  }
+  const {x:cx,height:D}=pier;
+  for(let z=pier.head;z<pier.land-.001;z+=.4){
+    const mid=z+.20,width=mid<pier.throat?pier.headWidth:pier.width,h=deckHeight(cx,mid)??0;
+    block(mats.plank,cx,h-.071,mid,width,.14,.395,mid>pier.ramp?Math.atan(D/(pier.land-pier.ramp)):0);
+  }
+  for(let z=-23;z<11;z+=3){
+    const half=(z<pier.throat?pier.headWidth:pier.width)*.5;
+    block(mats.timber,cx,D-.28,z,half*2+.12,.35,.29);
+    for(const s of [-1,1]){
+      const x=cx+s*(half-.31);
+      cylinder(mats.timber,x,D*.34-.5,z,.205,D+1.44);
+      cylinder(mats.iron,x,D-.53,z,.226,.082);
+      if(z+3<10)beam(mats.timber,[x,.02,z],[x,D-.28,z+2.7],.19,true);
+    }
+  }
+  // Iron straps, bolt heads and fenders break up the worn boarding at eye level.
+  for(let z=-23;z<12;z+=1.6){
+    const width=z<pier.throat?pier.headWidth:pier.width,h=deckHeight(cx,z);
+    for(const s of [-1,1]){
+      for(const inset of [.17,.43]) cylinder(mats.rust,cx+s*(width/2-inset),h+.008,z,.033,.016);
+      if(Math.round((z+23)/1.6)%4===0){
+        block(mats.iron,cx+s*width*.5,D-.29,z,.09,.45,.26);
+        cylinder(mats.timber,cx+s*(width*.5+.19),.47,z,.21,2.15);
+      }
+    }
+  }
+  const prev=new Map();
+  for(const {x,z,side} of mooringPosts){
+    cylinder(mats.iron,x,D+.10,z,.255,.14);cylinder(mats.iron,x,D+.41,z,.165,.58);
+    cylinder(mats.rust,x,D+.73,z,.21,.105);
+    if(prev.has(side))cable(prev.get(side),[x,D+.67,z],.49,.038);
+    prev.set(side,[x,D+.67,z]);
+  }
+  for(const a of structures){
+    const y=beachSurface(a.x,a.z);
+    block(a.kind==='hut'?mats.blue:mats.stone,a.x,y+a.h/2,a.z,a.w,a.h,a.d);
+    if(a.kind==='wall'){
+      block(mats.side,a.x,y+a.h+.06,a.z,a.w+.13,.15,a.d+.14);
+    }else if(a.kind==='hut'){
+      for(const sign of [-1,1]){
+        block(mats.roof,a.x+sign*a.w*.27,y+a.h+.44,a.z,a.w*.58,.15,a.d+.5,0,0,-sign*.32);
+        for(let j=-5;j<=5;j++)block(mats.iron,a.x+sign*a.w*.27,y+a.h+.55,a.z+j*.51,a.w*.59,.042,.04,0,0,-sign*.32);
+      }
+      const sideX=a.x-a.w*.5;
+      for(let j=-7;j<=7;j++)block(mats.iron,sideX-.013,y+1.6,a.z+j*.359,.039,3.15,.032);
+      block(mats.timber,sideX-.051,y+1.15,a.z+1.43,.14,2.28,.98);
+      block(mats.dark,sideX-.066,y+2.11,a.z-.71,.11,1.04,1.62);
+      block(mats.side,sideX-.14,y+2.11,a.z-.71,.048,.061,1.64);
+      block(mats.side,sideX-.14,y+2.11,a.z-.71,.048,1.04,.058);
+      for(const dx of [-1.45,.5]){
+        block(mats.dark,a.x+dx,y+1.96,a.z-a.d/2-.025,1.15,.88,.1);
+        block(mats.side,a.x+dx,y+1.96,a.z-a.d/2-.11,.052,.92,.06);
+      }
+    }else{
+      const front=a.z-a.d/2;
+      block(mats.dark,a.x,y+a.h*.75,front-.033,a.w*.76,.46,.12);
+      block(mats.stone,a.x,y+a.h+.10,a.z,a.w+.6,.41,a.d+.48);
+      for(let j=-2;j<=2;j++)block(mats.stone,a.x+j*a.w*.145,y+a.h*.75,front-.11,.16,.47,.23);
+    }
+  }
+  // Surface silhouettes and wind-torn awnings mark the enemy emplacements.
+  for(let i=0;i<batteries.length;i++){
+    const b=batteries[i],side=i===2;
+    if(side)block(mats.dark,b.x+.28,b.y,b.z,.18,.53,2.7);
+    const a=[b.x+(side?.34:0),b.y,b.z+(side?0:.34)];
+    const end=[b.x-(side?.46:0),b.y,b.z-(side?0:.46)];
+    beam(mats.iron,a,end,.105);
+    block(mats.dark,a[0],a[1]-.065,a[2],.43,.22,.49);
+  }
+  // A lattice cargo derrick gives the pier a distinct silhouette from the water.
+  const craneX=26.9,craneZ=-15.5;
+  block(mats.stone,craneX,.6,craneZ,3.7,3,4.5);
+  cylinder(mats.rust,craneX,2.25,craneZ,1.37,.65);
+  cylinder(mats.iron,craneX,2.59,craneZ,1.53,.15);
+  const corner=(j,l)=>[craneX+(j%2?1:-1)*(.98-l*.30),2.7+l*5.3,craneZ+(j>1?1:-1)*(.96-l*.33)];
+  for(let j=0;j<4;j++){
+    beam(mats.rust,corner(j,0),corner(j,1),.205,true);
+    const k=[1,3,0,2][j];
+    for(let l=0;l<4;l++){
+      beam(mats.iron,corner(j,l*.25),corner(k,(l+1)*.25),.081,true);
+      beam(mats.rust,corner(j,l*.25),corner(k,l*.25),.113,true);
+    }
+  }
+  block(mats.blue,craneX,8.2,craneZ,2.6,1.05,2.35);
+  block(mats.dark,craneX,8.43,craneZ-1.19,1.68,.43,.08);
+  const arm=(side,u)=>[craneX-u*6.7,8+u*4,craneZ+(side?1:-1)*(.77-.58*u)-u*2.4];
+  for(const side of [0,1]){
+    beam(mats.rust,arm(side,0),arm(side,1),.16,true);
+    for(let j=0;j<8;j++)beam(mats.iron,arm(side,j/8),arm(1-side,(j+1)/8),.074,true);
+  }
+  const tip=arm(0,1);
+  cable(tip,[tip[0],5.45,tip[2]],.05,.041,mats.iron);
+  put(ball,mats.rust,coord(tip[0],5.28,tip[2]),[.23,.29,.23]);
+  cable([craneX,10.25,craneZ+.48],tip,.22,.044,mats.iron);
+  for(const dx of [-2.65,2.65]){
+    block(mats.iron,cx+dx,D+1.70,gateZ,.21,3.5,.27);
+    block(mats.rust,cx+dx,D+.12,gateZ,.46,.24,.48);
+  }
+  block(mats.iron,cx,D+3.48,gateZ,5.65,.24,.34);
+  const winchX=18,winchZ=11.8,winchY=deckHeight(winchX,winchZ)+.55;
+  block(mats.blue,winchX,winchY-.28,winchZ,.84,.61,.86);
+  const wheel=new T.Group();wheel.position.copy(coord(winchX,winchY+.31,winchZ+.35));scene.add(wheel);
+  const rim=new T.Mesh(new T.TorusGeometry(.49,.052,12,52),mats.rust);wheel.add(rim);
+  for(let i=0;i<5;i++){const spoke=new T.Mesh(box,mats.iron);spoke.scale.set(.038,.92,.052);spoke.rotation.z=Math.PI*i/5;wheel.add(spoke);}
+  const gate=new T.Group();gate.position.copy(coord(cx,D,gateZ));scene.add(gate);
+  function gateBar(x,y,w,h){const m=new T.Mesh(box,mats.rust);m.scale.set(w,h,.16);m.position.set(x,y,0);m.castShadow=true;gate.add(m);}
+  for(let i=-4;i<=4;i++)gateBar(i*.585,.93,.059,1.8);
+  for(const y of [.14,.82,1.66])gateBar(0,y,5.45,.116);
+  const flagPos=[23.45,D,-22.8];
+  cylinder(mats.iron,flagPos[0],D+2.5,flagPos[2],.078,5);
+  cylinder(mats.blue,flagPos[0],D+.27,flagPos[2],.21,.52);
+  put(ball,mats.rust,coord(flagPos[0],D+5.03,flagPos[2]),[.13,.13,.13]);
+  const flagGeo=new T.PlaneGeometry(2.7,1.39,32,15);
+  flagGeo.translate(1.35,-.695,0);
+  const flag=new T.Mesh(flagGeo,new T.MeshStandardMaterial({map:flagTex,side:T.DoubleSide,roughness:.95}));
+  const cloth=flagGeo.attributes.position,rest=cloth.array.slice();flag.castShadow=true;scene.add(flag);
+  // Small lighthouse-style pier lamps and their protective cages.
+  for(const z of [-20.5,-8.5,3.6]){
+    const edge=cx-(z<pier.throat?pier.headWidth:pier.width)/2-.17;
+    cylinder(mats.rust,edge,D+1.15,z,.079,2.33);
+    cylinder(mats.iron,edge,D+2.32,z,.19,.10);
+    cylinder(mats.lamp,edge,D+2.51,z,.127,.28);
+    cylinder(mats.iron,edge,D+2.68,z,.16,.09);
+    for(let k=0;k<5;k++){
+      const ang=k*Math.PI*2/5;cylinder(mats.iron,edge+.133*Math.cos(ang),D+2.51,z+.133*Math.sin(ang),.011,.30);
+    }
+  }
+  const rollers=[];for(const [x,z,r] of [[13.65,17,.73],[12.5,18.8,.51],[24.5,-19.5,.43]]){
+    const y=deckHeight(x,z)??beachSurface(x,z);
+    for(let l=0;l<4;l++){const ring=new T.TorusGeometry(r-l*.08,.048,8,48);
+      put(ring,mats.rope,coord(x,y+.065+l*.035,z),[1,1,1],[Math.PI*.5,0,0]);rollers.push(ring);}
+  }
+  for(const [mat,geos] of parts){
+    const geom=mergeGeometries(geos);geos.forEach(g=>g.dispose());
+    const m=new T.Mesh(geom,mat);m.castShadow=m.receiveShadow=true;scene.add(m);
+  }
+  rollers.forEach(g=>g.dispose());round.dispose();ball.dispose();
+  const bursts=Array.from({length:3},()=>{
+    const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:'#ffddb1'}));m.visible=false;scene.add(m);return m;
+  });
+  const trace=new T.BufferGeometry(),lines=new Float32Array(18);
+  trace.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
+  const streak=new T.LineSegments(trace,new T.LineBasicMaterial({color:0xffdda7,transparent:true,opacity:.78,depthWrite:false}));
+  streak.frustumCulled=false;scene.add(streak);
+  const grainGeo=new T.BufferGeometry(),drops=new Float32Array(24*3),sizes=new Float32Array(24);
+  grainGeo.setAttribute('position',new T.BufferAttribute(drops,3).setUsage(T.DynamicDrawUsage));
+  grainGeo.setAttribute('radius',new T.BufferAttribute(sizes,1).setUsage(T.DynamicDrawUsage));
+  const dustMat=new T.ShaderMaterial({
+    uniforms:{tint:{value:new T.Color()},alpha:{value:1}},transparent:true,depthWrite:false,
+    vertexShader:`attribute float radius;void main(){vec4 eye=modelViewMatrix*vec4(position,1.);
+      gl_PointSize=clamp(radius/max(.2,-eye.z),1.,46.);gl_Position=projectionMatrix*eye;}`,
+    fragmentShader:`uniform vec3 tint;uniform float alpha;void main(){float d=length(gl_PointCoord-.5);
+      float a=1.-smoothstep(.05,.5,d);gl_FragColor=vec4(tint,a*alpha);
+      #include <colorspace_fragment>
+    }`
+  });
+  const debris=new T.Points(grainGeo,dustMat);debris.frustumCulled=false;debris.renderOrder=2;scene.add(debris);
+  return {update(s){
+    const raised=ease((s.time-s.gateAt)/1.5);
+    gate.position.y=D+raised*2.62;
+    wheel.rotation.z=(s.phase==='gate'?s.control:raised)*Math.PI*6;
+    const win=s.phase==='won'||s.phase==='done';
+    const raising=win?.58+.42*ease((s.time-s.retreatAt)/2.9):s.phase==='head'?s.control*.58:0;
+    flag.visible=raising>.012;
+    flag.position.copy(coord(flagPos[0],D+.67+raising*4.19,flagPos[2]));
+    if(flag.visible){
+      for(let i=0;i<cloth.count;i++){
+        const u=rest[i*3],v=rest[i*3+1],f=u/2.7,wave=Math.sin(4*u+v*1.4-s.time*4.5);
+        cloth.setXYZ(i,u*(1-.12*f)+.08*f*wave,v+.09*f*Math.sin(2*u-s.time*3.8),f*(.38*wave+.20*Math.sin(6.4*u-s.time*5.1)));
+      }
+      cloth.needsUpdate=true;flagGeo.computeVertexNormals();
+    }
+    const hit=s.hits.at(-1),age=hit?s.time-hit.at:9;
+    debris.visible=!!hit&&age>=0&&age<1.15;
+    if(debris.visible){
+      const deck=deckHeight(hit.x,hit.z),sea=deck==null&&hit.z<1;
+      const floor=deck??(sea?.11:beachSurface(hit.x,hit.z));
+      dustMat.uniforms.tint.value.set(sea?'#c4d8db':deck!=null?'#af9983':'#a39a82');
+      dustMat.uniforms.alpha.value=(1-age/1.15)*(sea?.82:.62);
+      for(let i=0;i<24;i++){
+        const a=i*2.399+hit.source,spread=age*(.28+(i%5)*.17);
+        drops[i*3]=-hit.x+Math.cos(a)*spread;
+        drops[i*3+1]=floor+Math.max(0,age*(2.5+i%6*.54)-3.85*age*age);
+        drops[i*3+2]=hit.z+Math.sin(a)*spread;
+        sizes[i]=(sea?17:29)*(1+age*.75)*(1+(i%3)*.32);
+      }
+      grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
+    }
+    const flash=age<.54&&(age%.16)<.08;
+    bursts.forEach((m,i)=>{m.visible=flash&&hit.source===i;if(m.visible){
+      const b=batteries[i];m.position.copy(coord(b.x,b.y,b.z));m.scale.set(.27,.19,.71);
+    }});
+    streak.visible=flash;
+    if(flash){
+      const b=batteries[hit.source],u=(age%.16)/.16,from=coord(b.x,b.y,b.z),to=coord(s.x+.85,1.35+(s.physicalY??0),s.z+1.1);
+      for(let i=0;i<3;i++){const a=(u+i*.30)%1;
+        from.clone().lerp(to,a).toArray(lines,i*6);from.clone().lerp(to,Math.min(1,a+.055)).toArray(lines,i*6+3);}
+      trace.attributes.position.needsUpdate=true;
+    }
+  },dispose(){dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();}};
+}

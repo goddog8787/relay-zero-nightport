@@ -1,9 +1,10 @@
-import {fleet,boatPose,deckPoint,passengers,passengerPose,passengerFoot,ease} from './crossing.js';
+import {fleet,boatPose,deckPoint,passengers,passengerPose,passengerFoot,collapseTime,ease} from './crossing.js';
+import {squadAdvance} from './garrison.js';
 import {project,beachSurface} from './mission.js';
 
 let portraits;
 export function appendLaunches(cam,state,w,h,draw){
-  if(!portraits){portraits=new Image();portraits.src=new URL('./assets/passenger-atlas.webp',import.meta.url);}
+  if(!portraits){portraits=new Image();portraits.src=new URL('./assets/crew-views.webp',import.meta.url);}
   for(const boat of fleet){
     const p=boatPose(boat,state.time,state);
     const to=(x,y,z)=>project(deckPoint(p,x,y,z),cam,w,h);
@@ -30,14 +31,17 @@ export function appendLaunches(cam,state,w,h,draw){
     const open=ease((state.time-18.4+boat.id*.24)/3.3)*1.5,rz=4.44+Math.sin(open)*1.28,ry=.21+Math.cos(open)*1.28;
     plank([[-1.7,.21,4.44],[1.7,.21,4.44],[1.7,ry,rz],[-1.7,ry,rz]],'#69726c');
     passengers.forEach((seat,i)=>{
-      const occupant=passengerPose(boat.id,i,state.time),base=to(occupant.x,passengerFoot(p,occupant,beachSurface),occupant.z);
+      const occupant=passengerPose(boat.id,i,state.time);
+      const xyz=deckPoint(p,occupant.x,passengerFoot(p,occupant,beachSurface),occupant.z);
+      const march=Number.isFinite(collapseTime(boat.id,i))?null:squadAdvance(state,boat.id,i,xyz);
+      const base=project(march??xyz,cam,w,h);
       if(!base||base.depth<.48||base.x< -150||base.x>w+150)return;
       const height=base.scale*occupant.height,width=height*.51;
-      const dot=(cam.z-p.z-occupant.z)/Math.max(.01,Math.hypot(cam.x-p.x-occupant.x,cam.z-p.z-occupant.z));
-      const idx=dot<-.45?(i%3===0?1:0):dot>.55?3:2;
+      const a=march??xyz,viewAngle=(march?.yaw??p.yaw+seat.turn)-Math.atan2(cam.x-a.x,cam.z-a.z);
+      const idx=(Math.round(viewAngle*8/Math.PI)+32)%16;
       draw.push({d:base.depth,paint(c){
         c.save();c.translate(base.x,base.y);c.rotate(occupant.lean);
-        if(portraits.naturalWidth)c.drawImage(portraits,idx*portraits.naturalWidth/4,0,portraits.naturalWidth/4,portraits.naturalHeight,-width/2,-height,width,height);
+        if(portraits.naturalWidth)c.drawImage(portraits,idx%4*portraits.naturalWidth/4,Math.floor(idx/4)*portraits.naturalHeight/4,portraits.naturalWidth/4,portraits.naturalHeight/4,-width*.56,-height*1.04,width*1.12,height*1.075);
         else{c.fillStyle='#585c46';c.fillRect(-width*.33,-height*.79,width*.66,height*.79);c.beginPath();c.arc(0,-height*.84,width*.23,0,Math.PI*2);c.fill();}
         c.restore();
       }});

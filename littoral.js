@@ -1,4 +1,5 @@
-import {ground,locations} from './mission.js';
+import {ground} from './mission.js';
+import {sectors,pier} from './harbor-layout.js';
 
 export const tideLine=x=>2.2*Math.sin(x*.048)+3.1*Math.sin(x*.017+.8);
 export const sunDirection=[.56,.32,-.765];
@@ -19,9 +20,8 @@ function populate(){
   let seed=317624;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const props=[];
-  const points=Object.values(locations);
-  const routes=[[[1,-8],locations.tom],[locations.tom,locations.station],[locations.station,locations.letter],
-    [locations.letter,locations.sam],[locations.station,locations.sam],[locations.station,locations.bag],[locations.bag,locations.shelter]];
+  const points=Object.values(sectors);
+  const routes=[[[0,-8],sectors.wall],[sectors.wall,sectors.gate],[sectors.gate,sectors.head]];
   function passage(x,z){
     return routes.some(([a,b])=>{
       const ax=a.x??a[0],az=a.z??a[1],dx=b.x-ax,dz=b.z-az;
@@ -34,7 +34,7 @@ function populate(){
       const x=col*10.4+(row%2)*4+(random()-.5)*6.7;
       const z=-4+row*10.6+(random()-.5)*10+3*Math.sin(x*.057+row);
       const t=random();
-      if(t<.22||points.some(p=>Math.hypot(p.x-x,p.z-z)<4.5)||passage(x,z))continue;
+      if((Math.abs(x-pier.x)<6&&z<pier.land+1)||t<.22||points.some(p=>Math.hypot(p.x-x,p.z-z)<4.5)||passage(x,z))continue;
       const kind=t<.51?'iron':t<.65?'Steel':t<.78?'Block':t<.90?'Debris':'post';
       const scale=.81+random()*.47,yaw=random()*Math.PI*2;
       props.push({x,z,scale,yaw,kind});

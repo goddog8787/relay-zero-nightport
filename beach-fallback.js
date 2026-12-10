@@ -1,7 +1,8 @@
 import {appendLaunches} from './launch-canvas.js';
 import {canvasCoast} from './strand-canvas.js';
-import {crates,people} from './beach-props.js';
-import {ground,project,locations} from './mission.js';
+import {appendHarbor} from './harbor-canvas.js';
+import {crates} from './beach-props.js';
+import {project} from './mission.js';
 
 
 const faces=[
@@ -17,7 +18,8 @@ function tint(color,light,depth){
 }
 export function createCanvas(container){
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d',{alpha:false});
-  const coast=canvasCoast();
+  const coast=canvasCoast(),prop=new Image();
+  prop.src=new URL('./assets/carried-view.webp',import.meta.url).href;
   container.append(canvas);
   let w=1,h=1,scale=1;
   function resize(caps){
@@ -50,31 +52,15 @@ export function createCanvas(container){
     coast.append(cam,w,h,draw);
     for(const o of state.crates??crates)submit(o);
     function item(x,y,z,width,height,depth,color){submit({x,y,z,w:width,h:height,d:depth,color});}
-    function person(x,z,pose,color){
-      const y=ground(x,z);
-      if(pose==='down'){
-        item(x,y+.33,z,.71,.50,1.09,color);
-        item(x,y+.29,z+.71,.37,.35,.31,'#596251');
-        item(x-.18,y+.16,z-.63,.28,.27,.91,'#4b543f');
-        item(x+.18,y+.15,z-.65,.28,.25,.91,'#535744');
-      }else{
-        item(x,y+.98,z,.58,.72,.36,color);
-        item(x,y+1.53,z,.32,.32,.29,'#596251');
-        item(x-.16,y+.35,z,.22,.72,.22,'#514f39');item(x+.16,y+.36,z+.1,.22,.74,.22,'#454b38');
-      }
-    }
-    for(const p of people)if(state.carrying!==p.id&&!state.saved.includes(p.id))person(p.x,p.z,'down','#6b7054');
-    person(locations.station.x-1,locations.station.z+.8,'stand','#687454');
-    person(locations.shelter.x+1.6,locations.shelter.z+.7,'stand','#535d46');
-    for(const [i,id] of state.saved.entries())person(-4.5+i*1.3,21.6,'down',id==='tom'?'#748062':'#69745a');
+    appendHarbor(cam,state,w,h,draw,item);
     appendLaunches(cam,state,w,h,draw);
-    if(state.carrying){
-      const x=cam.x+Math.sin(cam.yaw)*.94+Math.cos(cam.yaw)*.39;
-      const z=cam.z+Math.cos(cam.yaw)*.94-Math.sin(cam.yaw)*.39;
-      item(x,cam.y-.51,z,.67,.79,.57,'#727358');
-    }
     draw.sort((a,b)=>b.d-a.d);
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
+    if(state.phase==='head'&&!state.recover&&prop.naturalWidth){
+      const rise=cam.quiet?0:Math.max(0,1-(state.time-state.flashAt)/.14)*h*.018;
+      c.drawImage(prop,w/2+h*.195,h*.475+rise,h*.805,h*.525);
+      if(state.time-state.flashAt<.06){c.fillStyle='#ffce8a';c.beginPath();c.arc(w/2+h*.14,h*.59,Math.max(2,h*.012),0,Math.PI*2);c.fill();}
+    }
     if(state.phase==='boat'){
       const f=c.createLinearGradient(0,h*.82,0,h);
       f.addColorStop(0,'#333e3b00');f.addColorStop(1,'#132826bc');c.fillStyle=f;c.fillRect(0,h*.82,w,h*.18);

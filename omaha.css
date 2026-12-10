@@ -3,7 +3,7 @@
 button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #viewport,#viewport canvas,#cover{position:absolute;inset:0;width:100%;height:100%}
 #viewport{background:#839293;touch-action:none}#viewport canvas{display:block;touch-action:none}
-#cover{background:#1d2927 url('./omaha.webp') 62% center/cover no-repeat}
+#cover{background:#1d2927 url('./assets/greyhaven-cover.webp') 62% center/cover no-repeat}
 #cover:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101a19 0%,#101a19f4 12%,#101a19a8 37%,#101a1912 72%),linear-gradient(0deg,#101a19f7 1%,#101a1900 27%,transparent 78%,#111b1a9c)}
 #mast,#homeFoot{position:absolute;left:clamp(19px,5.3vw,86px);right:clamp(19px,5.3vw,86px);z-index:2;display:flex;align-items:center;justify-content:space-between}
 #mast{top:0;height:clamp(57px,10vh,92px);border-bottom:1px solid var(--line)}
@@ -20,14 +20,14 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .linkBtn{margin-left:auto;padding:5px 0;background:none;color:var(--ink);border:0;text-decoration:underline;text-underline-offset:4px}
 #app[data-screen=game] :is(#cover,#mast,#home,#homeFoot){display:none}
 #hud{position:absolute;inset:0;pointer-events:none}
-.mission,.status,.stress,#rescues{position:absolute;background:#1a2422c9;border:1px solid #e2debc58;box-shadow:0 2px 15px #0814132b}
+.mission,.status,.stress,#sectorStatus{position:absolute;background:#1a2422c9;border:1px solid #e2debc58;box-shadow:0 2px 15px #0814132b}
 .mission{top:var(--top);left:var(--left);padding:8px 11px;border-top:2px solid var(--gold);max-width:55vw;min-width:min(225px,46vw)}
-.mission span,.stress span,#rescues span{display:block;font:700 11px ui-monospace,Consolas,monospace;letter-spacing:.07em;color:var(--gold)}
+.mission span,.stress span,#sectorStatus span{display:block;font:700 11px ui-monospace,Consolas,monospace;letter-spacing:.07em;color:var(--gold)}
 .mission strong{display:block;margin:3px 0;font-size:clamp(13px,2.2vw,17px)}
 .status{top:var(--top);right:var(--right);display:flex;align-items:center;gap:7px;padding-left:9px;z-index:2;font-family:ui-monospace,Consolas,monospace}.status button{pointer-events:auto;touch-action:none;padding:0 10px;min-height:37px}
-.stress,#rescues{bottom:var(--bottom);padding:7px 9px}.stress{left:var(--left);width:clamp(95px,20vw,145px)}
+.stress,#sectorStatus{bottom:var(--bottom);padding:7px 9px}.stress{left:var(--left);width:clamp(95px,20vw,145px)}
 .stress div,#actionPrompt div{height:4px;margin-top:5px;background:#666d61}.stress i,#actionPrompt i{display:block;height:100%;width:100%;background:var(--gold)}
-#rescues{right:var(--right);text-align:right}#rescues strong{font:750 18px ui-monospace,Consolas,monospace}
+#sectorStatus{right:var(--right);text-align:right}#sectorStatus strong{font:750 18px ui-monospace,Consolas,monospace}
 #focus{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#fff4d8;box-shadow:0 0 8px #152119}
 #marker{position:absolute;transform:translate(-50%,-50%);padding:2px 5px;background:#172320bb;border:1px solid #ffe3a69e;color:#f9e0ad;font:700 12px ui-monospace,monospace}#marker span{margin-right:4px}
 #spoken{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);max-width:min(82vw,510px);width:max-content;text-align:center;background:#17201ce6;color:#fcf5e2;padding:6px 9px;border-bottom:1px solid var(--gold);font-size:clamp(12px,2vw,16px)}#spoken:empty{display:none}
@@ -60,3 +60,16 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #arrival b{display:block;font:800 13px ui-monospace,monospace;letter-spacing:.36em}
 @keyframes arrival{0%{opacity:0}24%,67%{opacity:1}100%{opacity:0}}
 #app[data-low-motion=true] #arrival{animation:none}
+
+#hitCompass{position:absolute;inset:50% auto auto 50%;width:clamp(102px,26vh,205px);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:1}
+#hitCompass i{position:absolute;inset:0;opacity:0}
+#hitCompass i:before{content:"";position:absolute;inset:0;border:clamp(4px,.85vh,8px) solid #ff775b;border-radius:50%;clip-path:polygon(50% 50%,12% -2%,88% -2%);filter:drop-shadow(0 1px 2px #57160d)}
+#hitCompass i:after{content:"";position:absolute;left:50%;top:-5px;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #ffe4be}
+#hitCaption{position:absolute;left:50%;top:calc(50% + clamp(56px,14vh,112px));transform:translateX(-50%);color:#ffe3d2;text-shadow:0 1px 5px #180b08;font:700 11px ui-monospace,monospace;letter-spacing:.06em}
+#danger{box-shadow:inset 0 0 100px 23px #943f32;z-index:0}
+#touchLayer .fire{right:0;bottom:55px;width:clamp(60px,15vw,82px);aspect-ratio:1;border:2px solid #efa588}
+#nerve[data-low=true]{background:#f18268}
+#hud[data-touch=true] #actionPrompt{bottom:22%;max-width:48vw}
+@media(max-height:530px){#touchLayer .fire{width:61px}}
+
+#focus[data-answered=true]{width:10px;height:10px;background:transparent;border:2px solid #f0d28e;transform:translate(-50%,-50%) rotate(45deg);border-radius:1px}

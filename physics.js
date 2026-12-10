@@ -1,6 +1,7 @@
 import {addFlotation} from './flotation.js';
 import RAPIER from './vendor/rapier/rapier.mjs';
-import {beachSurface} from './mission.js';
+import {beachSurface,walkingSurface} from './mission.js';
+import {pier,mooringPosts,gateZ,structures} from './harbor-layout.js';
 import {crates} from './beach-props.js';
 
 import {flotsam} from './littoral.js';
@@ -26,11 +27,27 @@ function addTerrain(world){
   world.createCollider(RAPIER.ColliderDesc.trimesh(vertices,triangles).setFriction(.89));
 }
 
+function addPier(world) {
+  const slab=(x,y,z,width,height,depth)=>world.createCollider(
+    RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2).setTranslation(x,y,z).setFriction(.9));
+  for(const [a,b,width] of [[pier.head,pier.throat,pier.headWidth],[pier.throat,pier.ramp,pier.width]]){
+    slab(pier.x,pier.height-.16,(a+b)/2,width,.32,b-a);
+  }
+  const run=pier.land-pier.ramp,half=pier.width/2;
+  const rampVertices=new Float32Array([pier.x-half,pier.height,pier.ramp,pier.x+half,pier.height,pier.ramp,
+    pier.x-half,0,pier.land,pier.x+half,0,pier.land]);
+  world.createCollider(RAPIER.ColliderDesc.trimesh(rampVertices,new Uint32Array([0,2,1,1,2,3])).setFriction(.9));
+  for(const p of mooringPosts)world.createCollider(RAPIER.ColliderDesc.cylinder(.41,.16).setTranslation(p.x,pier.height+.38,p.z));
+  for(const p of structures)slab(p.x,beachSurface(p.x,p.z)+p.h/2,p.z,p.w,p.h,p.d);
+  return slab(pier.x,pier.height+1.0,gateZ,pier.width,2,.21);
+}
+
 export async function createPhysics(){
   ready??=RAPIER.init();
   await ready;
   const world=new RAPIER.World({x:0,y:-9.81,z:0});
   addTerrain(world);
+  const gate=addPier(world);
   const boats=addFlotation(RAPIER,world);
   for(const {x,z,scale,kind} of flotsam){
     if(Math.abs(x)>46||z>108)continue;
@@ -63,10 +80,16 @@ export async function createPhysics(){
       if(state.phase==='boat')world.step();
       state.boats=boats.poses();
     },
+    regroup(state){
+      if(!body)return;
+      body.setTranslation({x:state.x,y:walkingSurface(state.x,state.z)+centerY+.035,z:state.z},true);
+      fall=0;
+    },
     move(state,dx,dz,dt){
+      if(gate.isEnabled()&&state.time-state.gateAt>.8)gate.setEnabled(false);
       if(!body){
         body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()
-          .setTranslation(state.x,beachSurface(state.x,state.z)+centerY+.04,state.z));
+          .setTranslation(state.x,walkingSurface(state.x,state.z)+centerY+.04,state.z));
         collider=world.createCollider(RAPIER.ColliderDesc.capsule(halfHeight,radius),body);
       }
       world.timestep=dt;

@@ -1,0 +1,73 @@
+import {pier,structures,mooringPosts,gateZ,deckHeight,batteries} from './harbor-layout.js';
+import {ground,beachSurface,project} from './mission.js';
+import {ease} from './crossing.js';
+import {defenders} from './garrison.js';
+
+export function appendHarbor(camera,state,w,h,draw,box){
+  const pt=(v)=>project({x:v[0],y:v[1],z:v[2]},camera,w,h);
+  function face(points,color){
+    const pixels=points.map(pt);if(pixels.some(p=>!p))return;
+    draw.push({d:pixels.reduce((s,p)=>s+p.depth,0)/pixels.length,paint(c){
+      c.fillStyle=color;c.beginPath();pixels.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill();
+    }});
+  }
+  function line(a,b,r,color){
+    const p=pt(a),q=pt(b);if(!p||!q)return;
+    draw.push({d:(p.depth+q.depth)*.5,paint(c){c.strokeStyle=color;c.lineWidth=Math.max(.7,r*(p.scale+q.scale)*.5);
+      c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();}});
+  }
+  const x=pier.x,D=pier.height;
+  let n=0;
+  for(let z=pier.head;z<pier.land-.01;z+=.52){
+    const a=z,b=Math.min(pier.land,z+.52),half=(z<pier.throat?pier.headWidth:pier.width)/2;
+    const ya=deckHeight(x,a)??0,yb=deckHeight(x,b)??0;
+    const shade=['#716854','#827762','#766a57','#80745e','#756956'][n++%5];
+    for(const side of [-1,1]){const edge=x+half*side;
+      face([[x,ya,a],[edge,ya,a],[edge,yb,b],[x,yb,b]],shade);
+      face([[edge,ya,a],[edge,yb,b],[edge,yb-.27,b],[edge,ya-.27,a]],'#514b3e');
+    }
+  }
+  const prev=new Map();
+  for(const p of mooringPosts){
+    line([p.x,-.65,p.z],[p.x,D+.76,p.z],.28,'#595747');
+    if(prev.has(p.side)){
+      const a=prev.get(p.side),mid=[(p.x+a[0])/2,D+.42,(p.z+a[2])/2];
+      line(a,mid,.065,'#a09274');line(mid,[p.x,D+.7,p.z],.065,'#a09274');
+    }
+    prev.set(p.side,[p.x,D+.7,p.z]);
+  }
+  for(const s of structures){
+    const y=beachSurface(s.x,s.z);box(s.x,y+s.h*.5,s.z,s.w,s.h,s.d,s.kind==='hut'?'#586865':'#797c70');
+    if(s.kind!=='wall'){
+      box(s.x,y+s.h+.13,s.z,s.w+.44,.28,s.d+.37,'#666b62');
+      box(s.x,y+s.h*.75,s.z-s.d/2-.04,s.w*.71,.41,.13,'#303733');
+    }
+  }
+  const cx=26.9,cz=-15.5;
+  for(const dx of [-1,1])for(const dz of [-1,1]){
+    const a=[cx+dx*1.18,D,cz+dz],b=[cx+dx*.65,8.3,cz+dz*.63];
+    line(a,b,.20,'#675c48');line(a,[cx-dx*.65,8.2,cz+dz*.63],.10,'#595748');
+    line(b,[20.1,12,-17.9],.18,'#72644e');
+  }
+  box(cx,8.2,cz,2.4,.91,2.16,'#586766');line([20.1,12,-17.9],[20.1,5.45,-17.9],.047,'#434944');
+  const lift=ease((state.time-state.gateAt)/1.5)*2.62;
+  for(const side of [-1,1])line([x+side*2.72,D,gateZ],[x+side*2.72,D+3.5,gateZ],.2,'#434e4b');
+  for(const y of [.22,1.45])line([x-2.65,D+y+lift,gateZ],[x+2.65,D+y+lift,gateZ],.12,'#75664e');
+  for(let i=-4;i<=4;i++)line([x+i*.585,D+lift+.12,gateZ],[x+i*.585,D+lift+1.68,gateZ],.08,'#75664e');
+  const poleX=23.45,poleZ=-22.8;
+  line([poleX,D,poleZ],[poleX,D+5.03,poleZ],.115,'#626b64');
+  const raised=Number.isFinite(state.retreatAt)?.58+.42*ease((state.time-state.retreatAt)/2.9):state.phase==='head'?state.control*.58:0;
+  if(raised>.01){
+    const y=D+.67+4.19*raised;
+    for(let i=0;i<13;i++){
+      const top=y-i*.106,end=top+.12*Math.sin(state.time*3.9+i*.09);
+      face([[poleX,top,poleZ],[poleX-2.5,end,poleZ+.34],[poleX-2.5,end-.106,poleZ+.34],[poleX,top-.106,poleZ]],i%2?'#d5cdb6':'#914d43');
+    }
+    face([[poleX,y,poleZ-.02],[poleX-1,y+.01,poleZ+.09],[poleX-1,y-.59,poleZ+.09],[poleX,y-.62,poleZ-.02]],'#405665');
+  }
+  defenders(state).forEach(a=>{if(a.visible)box(a.x,a.y+.62,a.z,.49,1.14,.31,'#555d55');});
+  const hit=state.hits.at(-1);if(hit&&state.time-hit.at<.5&&(state.time-hit.at)%.16<.07){
+    const b=batteries[hit.source];line([b.x,b.y,b.z],[b.x+.45,b.y+.10,b.z-.5],.16,'#ffdb9b');
+    line([b.x,b.y,b.z],[(state.x+b.x)*.5,(b.y+1.5)*.5,(state.z+b.z)*.5],.022,'#e6cba4');
+  }
+}

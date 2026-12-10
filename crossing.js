@@ -38,9 +38,8 @@ for(let row=0;row<6;row++)for(let col=0;col<3;col++){
   if(row===1&&col===2)continue;
   const i=row*3+col,n=Math.sin(i*27.9);
   passengers.push({x:(col-1)*1.02+n*.14,z:-3.56+row*1.32+Math.sin(i*18.2)*.15,
-    height:1.39+.18*(.5+.5*n),turn:Math.sin(i*4.1)*.36,seed:i});
+    height:1.60+.17*(.5+.5*n),turn:Math.sin(i*4.1)*.36,seed:i});
 }
-export const fireCues=[8.6,11.4,15.6,18.2];
 export function collapseTime(id,index){
   if(id===1&&[4,7,13].includes(index))return 8.7+index*.064;
   if(id===2&&[8,11].includes(index))return 11.45+(index-8)*.11;
@@ -57,7 +56,7 @@ export function passengerPose(id,index,t){
   const walk=Math.sin(distance*5.5)*Math.min(1,distance)*Math.min(1,Math.max(0,16-seat.z+3.1*Math.sin(index*2.7)-distance));
   return {x:seat.x+fall*.22+off*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:seat.height*(1-bend*.57),lean:fall*.96+Math.sin(t*1.65+index)*.035+walk*.04,
-    lift:.035*Math.abs(walk),off};
+    lift:.035*Math.abs(walk),off,walk,fall,bend};
 }
 export function passengerFoot(pose,person,beach){
   const deck=deckPoint(pose,person.x,.23,person.z);

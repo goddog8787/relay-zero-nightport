@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a short first-person historical rescue story set during the Normandy landings.">
+<meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional fight for a Normandy pier under fire.">
 <title>FIRST LIGHT | Omaha, 1944</title>
-<link rel="preload" href="./omaha.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css">
+<link rel="preload" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="./omaha.css?v=greyhaven1">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -16,28 +16,31 @@
   <section id="home" aria-labelledby="name">
     <p class="eyebrow" data-t="titleDate">NORMANDY · 6 JUNE 1944</p>
     <h1 id="name">FIRST<br><em>LIGHT.</em></h1>
-    <h2 data-t="subtitle">OMAHA BEACH</h2>
-    <p class="intro" data-t="intro">The ramp is about to drop. Get two men to the aid post and carry their names off Omaha Beach.</p>
-    <div class="actions"><button id="play" type="button" class="accent" data-t="play">Play Chapter Zero</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
+    <h2 data-t="subtitle">GREYHAVEN PIER</h2>
+    <p class="intro" data-t="intro">The harbour crane rises off your starboard bow. Shore guns have the landing boats pinned. Get ashore and raise your colours at the end of the pier.</p>
+    <div class="actions"><button id="play" type="button" class="accent" data-t="play">Begin landing</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
-  <footer id="homeFoot"><span data-t="shortGame">2–3 minute chapter</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
+  <footer id="homeFoot"><span data-t="shortGame">Single-player chapter</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
     <div class="mission"><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
-    <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-aria="pause">Ⅱ</button></div>
+    <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
-    <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">OMAHA BEACH</b></div>
+    <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">GREYHAVEN PIER</b></div>
     <div id="focus" aria-hidden="true"></div>
     <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
     <div id="spoken" aria-live="polite"></div>
     <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
-    <div class="stress"><span data-t="composure">COMPOSURE</span><div><i id="nerve"></i></div></div>
-    <div id="rescues"><strong id="count">0 / 2</strong><span data-t="evacuated">ASSISTED</span></div>
+    <div class="stress"><span data-t="condition">CONDITION</span><div><i id="nerve"></i></div></div>
+    <div id="sectorStatus"><strong id="count">0 / 3</strong><span data-t="sectors">SECTORS</span></div>
+    <div id="hitCompass" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div id="hitCaption" hidden></div>
     <div id="danger" aria-hidden="true"></div>
     <div id="touch" hidden>
       <div id="look" aria-hidden="true"></div>
       <div id="touchLayer">
         <div id="stick" class="touch-control stick" data-t-aria="move" aria-label="Move"><i></i></div>
-        <button id="assist" class="touch-control assist" type="button" data-t="assist">Assist</button>
+        <button id="assist" class="touch-control assist" type="button" data-t="actButton">Use</button>
+        <button id="fire" class="touch-control fire" type="button" data-t="fire" hidden>Fire</button>
         <button id="steady" class="touch-control steady" type="button" data-t="steady">Steady</button>
       </div>
     </div>
@@ -62,8 +65,8 @@
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="holdAssist">Hold to assist or interact</dd><dt>Space</dt><dd data-t="holdSteady">Hold to steady yourself</dd></dl>
-    <p data-t="controlHelp">On phones, hold the left stick to move and swipe the right side to look. You can hold Assist and move at the same time.</p>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to turn the gate winch</dd><dt>Space</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Return fire on the pierhead</dd></dl>
+    <p data-t="controlHelp">Hold ground inside the seawall and flag markers to capture them. On touchscreens, move with the left stick and swipe to look, including while holding Use or Fire. The red arc tracks the direction of a hit as you turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="paused" aria-labelledby="pauseTitle">
@@ -72,40 +75,51 @@
   </dialog>
   <dialog id="history" aria-labelledby="historyTitle">
     <h2 id="historyTitle" data-t="history">Historical notes</h2>
-    <p data-t="historyFact">On 6 June 1944, the first American waves reached Omaha Beach at 06:30. Cold seas and heavy losses marked the opening of the landings.</p>
-    <p data-t="historyCare">U.S. Army accounts describe medics rescuing men from the surf and turning a rock formation into a makeshift aid station.</p>
-    <p data-t="historyFiction">The runner, wounded men, places within this level and the condensed timeline are fictional. They represent one small story within a much larger historical event.</p>
+    <p data-t="historyFact">On 6 June 1944, Allied troops landed on five Normandy beaches. Omaha saw the heaviest Allied losses of the five.</p>
+    <p data-t="historyFiction">Greyhaven Pier, its garrison, the flag raising and the company’s actions are fictional. The chapter draws on the setting of the Normandy landings.</p>
     <ul class="source-list">
       <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/d-day-timeline">The National WWII Museum · D-Day Timeline</a></li>
-      <li><a target="_blank" rel="noopener" href="https://www.army.mil/article/277010/first_infantry_division_medics_in_action_d_day_6_june_1944">U.S. Army · First Infantry Division Medics in Action</a></li>
+      <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/media/press-releases/d-day-fact-sheet-0">The National WWII Museum · D-Day Fact Sheet</a></li>
       <li><a target="_blank" rel="noopener" href="https://www.history.navy.mil/content/history/nhhc/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1944/overlord.html">U.S. Naval History and Heritage Command · Operation Overlord</a></li>
     </ul>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="result" aria-labelledby="resultTitle">
-    <p class="eyebrow" data-t="endTag">CHAPTER ZERO COMPLETE</p>
-    <h2 id="resultTitle" data-t="ending">Two names made it ashore.</h2>
+    <p class="eyebrow" data-t="endTag">ALLIED VICTORY</p>
+    <h2 id="resultTitle" data-t="ending">Greyhaven Pier is ours.</h2>
     <p id="endingText"></p>
-    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b>2 / 2</b><span data-t="evacuated">ASSISTED</span></div><div><b id="resultLetter"></b><span data-t="letter">LETTER</span></div></div>
+    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b>3 / 3</b><span data-t="sectors">SECTORS</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
     <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
   </dialog>
 </main>
 <script type="importmap">
 {
   "imports": {
-    "./beach.js": "./beach.js?v=crossing4",
-    "./beach-fallback.js": "./beach-fallback.js?v=crossing4",
-    "./beach-props.js": "./beach-props.js?v=crossing4",
-    "./physics.js": "./physics.js?v=crossing4",
-    "./omaha-text.js": "./omaha-text.js?v=crossing4",
-    "./strand-render.js": "./strand-render.js?v=crossing4",
-    "./littoral.js": "./littoral.js?v=crossing4",
-    "./mission.js": "./mission.js?v=crossing4",
-    "./campaign.js": "./campaign.js?v=crossing4",
-    "./strand-canvas.js": "./strand-canvas.js?v=crossing4"
+    "./beach-fallback.js": "./beach-fallback.js?v=greyhaven1",
+    "./beach-props.js": "./beach-props.js?v=greyhaven1",
+    "./beach.js": "./beach.js?v=greyhaven1",
+    "./campaign.js": "./campaign.js?v=greyhaven1",
+    "./carried-prop.js": "./carried-prop.js?v=greyhaven1",
+    "./crossing-audio.js": "./crossing-audio.js?v=greyhaven1",
+    "./crossing.js": "./crossing.js?v=greyhaven1",
+    "./flotation.js": "./flotation.js?v=greyhaven1",
+    "./garrison.js": "./garrison.js?v=greyhaven1",
+    "./gyro.js": "./gyro.js?v=greyhaven1",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=greyhaven1",
+    "./harbor-layout.js": "./harbor-layout.js?v=greyhaven1",
+    "./harbor-render.js": "./harbor-render.js?v=greyhaven1",
+    "./infantry.js": "./infantry.js?v=greyhaven1",
+    "./launch-canvas.js": "./launch-canvas.js?v=greyhaven1",
+    "./launch-render.js": "./launch-render.js?v=greyhaven1",
+    "./littoral.js": "./littoral.js?v=greyhaven1",
+    "./mission.js": "./mission.js?v=greyhaven1",
+    "./omaha-text.js": "./omaha-text.js?v=greyhaven1",
+    "./physics.js": "./physics.js?v=greyhaven1",
+    "./strand-canvas.js": "./strand-canvas.js?v=greyhaven1",
+    "./strand-render.js": "./strand-render.js?v=greyhaven1"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=crossing4"></script>
+<script type="module" src="./campaign.js?v=greyhaven1"></script>
 </body>
 </html>
