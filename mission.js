@@ -1,21 +1,22 @@
-export const boatSeconds=17;
+import {crossingSeconds,fleet,passengerEye} from './crossing.js';
+export const boatSeconds=crossingSeconds;
 export const locations={
-  tom:{x:-19,z:27,label:'tom',hold:3.6},
-  sam:{x:30,z:67,label:'sam',hold:3.6},
-  station:{x:-9,z:51,label:'station',hold:3.3},
-  letter:{x:9,z:26,label:'letterSpot',hold:1.5},
-  bag:{x:-8,z:59,label:'bag',hold:3},
-  shelter:{x:16,z:101,label:'shelter',hold:8}
+  tom:{x:-13,z:12,label:'tom',hold:3.6},
+  sam:{x:17,z:27,label:'sam',hold:3.6},
+  station:{x:-6,z:22,label:'station',hold:3.3},
+  letter:{x:7,z:11,label:'letterSpot',hold:1.5},
+  bag:{x:-6,z:30,label:'bag',hold:3},
+  shelter:{x:10,z:47,label:'shelter',hold:8}
 };
-export const extent={x:44,back:-66,front:106};
+export const extent={x:28,back:-60,front:50};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function createMission(){
-  return {phase:'boat',time:0,x:0,z:-63,calm:1,tide:0,saved:[],carrying:null,letter:false,hold:0,holdOn:null,recoveries:0,nextShock:21,shake:0,move:0};
+  return {phase:'boat',time:0,x:.98,z:fleet[0].start-2.33,calm:1,tide:0,saved:[],carrying:null,letter:false,hold:0,holdOn:null,recoveries:0,nextShock:31,shake:0,move:0};
 }
 export function ground(x,z){
-  return .035*Math.sin(x*.38)*Math.sin(z*.16)+Math.max(0,z-59)*.037 +
-    Math.max(0,z-90)*.032+Math.sin(x*.063)*Math.max(0,z-68)*.022;
+  return .035*Math.sin(x*.38)*Math.sin(z*.16)+Math.max(0,z-29)*.037 +
+    Math.max(0,z-43)*.032+Math.sin(x*.063)*Math.max(0,z-36)*.022;
 }
 export function beachSurface(x,z){
   return ground(x,z)-Math.max(0,-z)*.025;
@@ -51,8 +52,9 @@ export function step(s,dt,input){
   s.time+=dt;s.tide=Math.sin(s.time*.61)*.5+.5;
   const events=[];
   s.shake=Math.max(0,s.shake-dt*1.4);
+  if(!s.boats||s.time<crossingSeconds+8)s.physics?.floatBoats(s,dt);
   if(s.phase==='boat'){
-    s.z=-63+Math.min(1,s.time/boatSeconds)*32;
+    const eye=passengerEye(s,false);s.x=eye.x;s.z=eye.z;
     if(s.time>=boatSeconds){s.phase='rescue';events.push('landing');}
     return events;
   }
@@ -60,7 +62,7 @@ export function step(s,dt,input){
   const move=Math.min(1,Math.hypot(input.x,input.z));
   s.move=move;
   const x=clamp(s.x+input.x*speed*dt,-extent.x,extent.x);
-  const z=clamp(s.z+input.z*speed*dt,-34,extent.front);
+  const z=clamp(s.z+input.z*speed*dt,-12,extent.front);
   if(s.physics)s.physics.move(s,x-s.x,z-s.z,dt);
   else {s.x=x;s.z=z;}
   if(s.time>=s.nextShock&&s.phase!=='done'){
@@ -69,7 +71,7 @@ export function step(s,dt,input){
     s.calm=clamp(s.calm-(input.steady?.026:.13),0,1);
     events.push('surf');
   }
-  const protection=input.steady?.095:(s.z>46?.035:.01);
+  const protection=input.steady?.095:(s.z>20?.035:.01);
   const strain=s.z<-6&&move>.1?.038:s.carrying&&move>.12?.019:0;
   s.calm=clamp(s.calm+(protection-strain)*dt,.01,1);
   if(s.calm<.09){

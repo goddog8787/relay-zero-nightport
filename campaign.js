@@ -1,3 +1,5 @@
+import {passengerEye} from './crossing.js';
+import {crossingAudio} from './crossing-audio.js';
 import {createMission,step,ground,nearbyTarget,guide,locations,project,boatSeconds} from './mission.js';
 import {getText} from './omaha-text.js';
 import {createCanvas} from './beach-fallback.js';
@@ -22,7 +24,7 @@ const keys=new Set(),held=[];
 const camera={x:0,y:1.64,z:-63,yaw:0,pitch:0,fov:63};
 let renderer=null,mode='title',state=null,mobile=coarse,pending=false,gesture=false,gpuPromise=null,gpuDisabled=false;
 let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,lookDrag=null,stick={x:0,z:0},touchAssist=false,touchSteady=false;
-let audio=null,noise=null,lastGyro='';
+let audio=null,noise=null,lastGyro='',soundscape=null;
 const gyro=createGyro({
   active:()=>mode==='play'&&mobile&&options.gyro==='on',corrected:()=>true,
   apply:(x,y)=>{turn(x*options.sensitivity/100,y*options.sensitivity/100);},
@@ -48,12 +50,12 @@ for(const id of Object.keys(defaults)){
   ui[id].addEventListener('input',()=>{
     const el=ui[id];
     options[id]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;
+    if(id==='sound'&&!options.sound)soundscape?.mute();
     if(id==='gyro'&&options.gyro==='on')gyro.enable({gesture:true});
     if(id==='gyro'&&options.gyro==='off'){gyro.stop();lastGyro='';}
     updateSettings();renderer?.resize(options.quality);
     if(id==='quality'&&renderer){
-      if(options.quality==='fast'&&renderer.hardware)useCanvas();
-      if(options.quality!=='fast'&&mode==='play')enableGpu();
+      if(mode==='play')enableGpu();
     }
     try{localStorage.setItem('omaha-settings',JSON.stringify(options));}catch{}
   });
@@ -67,6 +69,7 @@ function readyAudio(){
       noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.9),audio.sampleRate);
       const data=noise.getChannelData(0);
       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      soundscape=crossingAudio(audio,noise);
     }
     if(audio.state==='suspended')audio.resume().catch(()=>{});
   }catch{}
@@ -91,6 +94,7 @@ function resetInput(){
   stick={x:0,z:0};ui.stick.firstElementChild.style.transform='';
 }
 function setMode(next){
+  if(next!=='play')soundscape?.mute();
   mode=next;ui.app.dataset.screen=state?'game':'title';ui.hud.hidden=!state;
   ui.hud.dataset.touch=String(mobile);ui.touch.hidden=!mobile;
 }
@@ -135,12 +139,12 @@ function requestLock(){
   }catch{}
 }
 function enableGpu(){
-  if(options.quality==='fast'||gpuDisabled||gpuPromise||renderer?.hardware)return;
+  if(gpuDisabled||gpuPromise||renderer?.hardware)return;
   const scratch=document.createElement('canvas'),context=scratch.getContext('webgl2');
   if(!context){gpuDisabled=true;return;}
   context.getExtension('WEBGL_lose_context')?.loseContext();
   gpuPromise=import('./beach.js').then(({createBeach})=>{
-    if(!state||options.quality==='fast')return;
+    if(!state)return;
     const next=createBeach(ui.viewport,()=>{gpuDisabled=true;useCanvas();});
     if(!next){gpuDisabled=true;return;}
     next.resize(options.quality);next.render(camera,state);
@@ -166,10 +170,12 @@ function begin(userGesture){
     mission.physics=physics;
     ui.viewport.dataset.physics='rapier';
   }).catch(()=>{if(state===mission)ui.viewport.dataset.physics='fallback';});
-  camera.x=0;camera.y=1.67;camera.z=state.z;camera.yaw=0;camera.pitch=-.015;
+  const eye=passengerEye(state,options.motion);
+  Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:.66,pitch:-.058,roll:eye.roll,deckPitch:eye.pitch});
+  soundscape?.reset();
   resetInput();setMode('play');useCanvas();updateHud();introBeat();
   if(!mobile&&userGesture)requestLock();
-  setTimeout(()=>{if(mode==='play')enableGpu();},1650);
+  setTimeout(()=>{if(mode==='play')enableGpu();},120);
 }
 function pause(){
   if(mode!=='play')return;
@@ -198,9 +204,9 @@ function speak(key,seconds=4,extra={}){
   ui.spoken.textContent=t(key,extra);noticeUntil=state.time+seconds;
 }
 function introBeat(){
-  const next=state.time<4?0:state.time<9?1:2;
+  const next=state.time<4?0:state.time<8.6?1:state.time<15?2:3;
   if(next===openingBeat)return;
-  openingBeat=next;speak(['early','boatControls','boatLine'][next],[4,5,8][next]);
+  openingBeat=next;speak(['early','boatControls','boatLoss','boatLine'][next],[4,4.6,6.4,8][next]);
   wash(next===2?.23:.13,.84,next===2?465:760);
 }
 function bindHeld(el,start,move,end){
@@ -320,8 +326,15 @@ function frame(now){
   if(state.time>noticeUntil&&ui.spoken.textContent)ui.spoken.textContent='';
   const shake=options.motion?0:state.shake;
   const boat=state.phase==='boat';
-  camera.x=state.x;camera.z=state.z;
-  camera.y=(boat?1.67:(state.physicalY??ground(state.x,state.z))+1.66)+(options.motion?0:Math.sin(state.time*(boat?3.7:8.6))*(boat?.065:state.move*.018)+(Math.cos(state.time*31)*shake*.07));
+  if(boat){
+    const eye=passengerEye(state,options.motion);
+    Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,deckPitch:eye.pitch,roll:eye.roll});
+  }else{
+    camera.x=state.x;camera.z=state.z;camera.roll=0;camera.deckPitch=0;
+    camera.y=(state.physicalY??ground(state.x,state.z))+1.66+
+      (options.motion?0:Math.sin(state.time*8.6)*state.move*.018+Math.cos(state.time*31)*shake*.07);
+  }
+  if(options.sound)soundscape?.update(state.time,boat);
   if(state.time>statsAt){statsAt=state.time+.09;updateHud();}
   ui.arrival.hidden=state.time>=3.6;
   ui.danger.style.opacity=String(state.shake*(options.motion?.17:.52));

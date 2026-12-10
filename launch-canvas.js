@@ -1,0 +1,46 @@
+import {fleet,boatPose,deckPoint,passengers,passengerPose,passengerFoot,ease} from './crossing.js';
+import {project,beachSurface} from './mission.js';
+
+let portraits;
+export function appendLaunches(cam,state,w,h,draw){
+  if(!portraits){portraits=new Image();portraits.src=new URL('./assets/passenger-atlas.webp',import.meta.url);}
+  for(const boat of fleet){
+    const p=boatPose(boat,state.time,state);
+    const to=(x,y,z)=>project(deckPoint(p,x,y,z),cam,w,h);
+    function plank(points,color){
+      const v=points.map(([x,y,z])=>to(x,y,z));if(v.some(a=>!a))return;
+      draw.push({d:v.reduce((sum,a)=>sum+a.depth,0)/v.length,paint(c){
+        c.fillStyle=color;c.beginPath();v.forEach((a,i)=>i?c.lineTo(a.x,a.y):c.moveTo(a.x,a.y));c.closePath();c.fill();
+      }});
+    }
+    for(const side of [-1,1]){
+      for(let i=0;i<7;i++){
+        const z=-4.49+i*1.28,end=z+1.28,x=side*(1.93-.15*Math.pow(Math.abs(z)/4.5,3));
+        for(let j=0;j<4;j++){
+          const low=-.22+j*.32,top=low+.33;
+          plank([[x,low,z],[x,top,z],[x,top,end],[x,low,end]],['#535c56','#626b65','#737b71','#7d857b'][j]);
+        }
+        plank([[x-.033,1.07,z],[x+.045,1.07,z],[x+.045,1.07,end],[x-.033,1.07,end]],'#9f9b88');
+      }
+    }
+    for(let i=0;i<8;i++){
+      const z=-4.53+i*1.1;
+      plank([[-1.8,.17,z],[1.8,.17,z],[1.8,.17,z+1.1],[-1.8,.17,z+1.1]],i%2?'#74614e':'#806d58');
+    }
+    const open=ease((state.time-18.4+boat.id*.24)/3.3)*1.5,rz=4.44+Math.sin(open)*1.28,ry=.21+Math.cos(open)*1.28;
+    plank([[-1.7,.21,4.44],[1.7,.21,4.44],[1.7,ry,rz],[-1.7,ry,rz]],'#69726c');
+    passengers.forEach((seat,i)=>{
+      const occupant=passengerPose(boat.id,i,state.time),base=to(occupant.x,passengerFoot(p,occupant,beachSurface),occupant.z);
+      if(!base||base.depth<.48||base.x< -150||base.x>w+150)return;
+      const height=base.scale*occupant.height,width=height*.51;
+      const dot=(cam.z-p.z-occupant.z)/Math.max(.01,Math.hypot(cam.x-p.x-occupant.x,cam.z-p.z-occupant.z));
+      const idx=dot<-.45?(i%3===0?1:0):dot>.55?3:2;
+      draw.push({d:base.depth,paint(c){
+        c.save();c.translate(base.x,base.y);c.rotate(occupant.lean);
+        if(portraits.naturalWidth)c.drawImage(portraits,idx*portraits.naturalWidth/4,0,portraits.naturalWidth/4,portraits.naturalHeight,-width/2,-height,width,height);
+        else{c.fillStyle='#585c46';c.fillRect(-width*.33,-height*.79,width*.66,height*.79);c.beginPath();c.arc(0,-height*.84,width*.23,0,Math.PI*2);c.fill();}
+        c.restore();
+      }});
+    });
+  }
+}

@@ -20,7 +20,7 @@
     <p class="intro" data-t="intro">The ramp is about to drop. Get two men to the aid post and carry their names off Omaha Beach.</p>
     <div class="actions"><button id="play" type="button" class="accent" data-t="play">Play Chapter Zero</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
-  <footer id="homeFoot"><span data-t="shortGame">3–5 minute chapter</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
+  <footer id="homeFoot"><span data-t="shortGame">2–3 minute chapter</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
     <div class="mission"><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
     <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-aria="pause">Ⅱ</button></div>
@@ -91,13 +91,21 @@
   </dialog>
 </main>
 <script type="importmap">
-{"imports":{
-  "./beach.js":"./beach.js?v=tideline2",
-  "./beach-fallback.js":"./beach-fallback.js?v=tideline2",
-  "./beach-props.js":"./beach-props.js?v=tideline2",
-  "./physics.js":"./physics.js?v=tideline2"
-}}
+{
+  "imports": {
+    "./beach.js": "./beach.js?v=crossing4",
+    "./beach-fallback.js": "./beach-fallback.js?v=crossing4",
+    "./beach-props.js": "./beach-props.js?v=crossing4",
+    "./physics.js": "./physics.js?v=crossing4",
+    "./omaha-text.js": "./omaha-text.js?v=crossing4",
+    "./strand-render.js": "./strand-render.js?v=crossing4",
+    "./littoral.js": "./littoral.js?v=crossing4",
+    "./mission.js": "./mission.js?v=crossing4",
+    "./campaign.js": "./campaign.js?v=crossing4",
+    "./strand-canvas.js": "./strand-canvas.js?v=crossing4"
+  }
+}
 </script>
-<script type="module" src="./campaign.js?v=tideline2"></script>
+<script type="module" src="./campaign.js?v=crossing4"></script>
 </body>
 </html>

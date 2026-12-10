@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {fleet,boatPose} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
@@ -39,7 +40,7 @@ export function buildCoast(scene,ready){
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
   const lace=imageMap('lace.webp',false,true);
   const shared={foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
-    field:{value:noise},clock:{value:0},boatZ:{value:-63}};
+    field:{value:noise},clock:{value:0},launches:{value:fleet.map(()=>new T.Vector4())}};
   const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
     uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
     fragmentShader:`varying vec3 wp;${atmosphere}
@@ -87,17 +88,22 @@ export function buildCoast(scene,ready){
   const beach=new T.Mesh(seabed,landMat);beach.receiveShadow=true;scene.add(beach);
 
   const oceanGeo=new T.PlaneGeometry(920,475,164,106);
-  oceanGeo.rotateX(-Math.PI/2);oceanGeo.translate(0,0,-226);
+  oceanGeo.rotateX(-Math.PI/2);
+  const seaGrid=oceanGeo.attributes.position;
+  for(let i=0;i<seaGrid.count;i++){
+    const u=seaGrid.getX(i)/460,v=(seaGrid.getZ(i)+237.5)/475;
+    seaGrid.setXYZ(i,Math.sign(u)*460*Math.pow(Math.abs(u),1.55),0,11.5-475*(1-v)**1.8);
+  }
+  oceanGeo.computeBoundingSphere();
   const waterMat=new T.ShaderMaterial({uniforms:shared,transparent:true,depthWrite:false,
     vertexShader:`uniform float clock;varying vec3 wp;
     void main(){
       wp=position;
-      float swell=sin(wp.z*.53+sin(wp.x*.069)*.9-clock*1.24)*.085+
-        sin(wp.x*.27+wp.z*.32-clock*.87)*.038;
-      wp.y=.07+swell*smoothstep(5.,18.,-wp.z+9.);
+      float shoal=.58+.42*clamp((-wp.z+1.)/23.,0.,1.);
+      wp.y=.10+shoal*(.22*sin(wp.z*.57-wp.x*.16-clock*1.9)+.12*sin(-wp.x*.62-wp.z*.24+clock*1.48)+.064*cos(wp.z*.93-wp.x*.43-clock*2.32));
       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
     }`,
-    fragmentShader:`varying vec3 wp;uniform float clock;uniform sampler2D field;uniform float boatZ;uniform sampler2D foamMap;
+    fragmentShader:`varying vec3 wp;uniform float clock;uniform sampler2D field;uniform vec4 launches[7];uniform sampler2D foamMap;
     ${atmosphere}
     void main(){
       vec2 p=wp.xz;float t=clock;float d=shoreLine(p.x)-p.y;
@@ -118,15 +124,24 @@ export function buildCoast(scene,ready){
       vec3 col=mix(body*(.83+.28*macro.r),cloudLight(ray),f);
       float glint=pow(max(dot(n,normalize(eye+sunDir)),0.),mix(67.,180.,fade));
       col+=vec3(1.88,1.57,1.12)*glint;
-      float shadow=exp(-(p.x*p.x/8.41)-(p.y-boatZ)*(p.y-boatZ)/44.89);
-      col*=1.-.48*shadow;
+      float hullShade=0.,wake=0.;
+      for(int i=0;i<7;i++){
+        vec2 rel=p-launches[i].xy;
+        float across=abs(dot(rel,vec2(launches[i].w,-launches[i].z)));
+        float aft=-dot(rel,launches[i].zw);
+        hullShade=max(hullShade,(1.-smoothstep(1.,4.7,across))*(1.-smoothstep(3.,7.5,abs(aft))));
+        float edge=abs(across-(1.48+max(0.,aft+2.2)*.185));
+        wake=max(wake,(1.-smoothstep(.05,1.1,edge))*smoothstep(-4.6,-1.7,aft)*(1.-smoothstep(4.,23.,aft)));
+      }
+      col*=1.-.49*hullShade;
       float band=.5+.5*sin(phase);
       float lace=texture2D(field,p*.28+vec2(t*.004,-t*.017)).r;
       float strands=texture2D(foamMap,p*vec2(.21,.34)+vec2(t*.012,-t*.028)+macro.gb*.06).r;
-      float breaker=smoothstep(.72,.999,band)*(.31+.69*(1.-smoothstep(3.,37.,d)));
+      float breaker=smoothstep(.76,.999,band)*(.15+.85*(1.-smoothstep(3.,35.,d)));
       float rim=1.-smoothstep(.13,1.1,abs(d+runup-.43));
       float patches=smoothstep(.39,.68,macro.r+.13*sin(p.x*.29+p.y*.16));
       float foam=clamp((breaker*(.28+patches)+rim)*(.08+strands*1.83+lace*.21),0.,1.);
+      foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
       col=mix(col,vec3(.83,.87,.86),foam);
       col=mix(col,vec3(.38,.46,.49),smoothstep(85.,390.,viewDist)*.68);
       gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
@@ -147,7 +162,10 @@ export function buildCoast(scene,ready){
     if(alive)ready();
   });
   return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;
-    shared.boatZ.value=state.phase==='boat'?state.z:-31;},
+    for(const craft of fleet){
+      const p=boatPose(craft,state.time,state);
+      shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
+    }},
     dispose(){alive=false;for(const t of [cloud,sand,noise,cliff,lace,shadows])t.dispose();}};
 }
 
@@ -216,7 +234,7 @@ function makeFragments(scene,texture){
   const o=new T.Object3D(),color=new T.Color();
   for(let i=0;i<pebbles.count;i++){
     const x=(random()-.5)*206;
-    const z=(i%4===0?16:85)+9*Math.sin(x*.036)+Math.sin(x*.13)*3+(random()-.5)*(i%3===0?54:9);
+    const z=(i%4===0?10:38)+9*Math.sin(x*.036)+Math.sin(x*.13)*3+(random()-.5)*(i%3===0?54:9);
     const size=.07+random()**3*.43;
     o.position.set(-x,beachSurface(x,z)+size*.05,z);
     o.scale.set(size*(1+random()),size*(.28+random()*.40),size);

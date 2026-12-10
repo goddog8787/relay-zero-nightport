@@ -1,3 +1,4 @@
+import {addFlotation} from './flotation.js';
 import RAPIER from './vendor/rapier/rapier.mjs';
 import {beachSurface} from './mission.js';
 import {crates} from './beach-props.js';
@@ -30,6 +31,7 @@ export async function createPhysics(){
   await ready;
   const world=new RAPIER.World({x:0,y:-9.81,z:0});
   addTerrain(world);
+  const boats=addFlotation(RAPIER,world);
   for(const {x,z,scale,kind} of flotsam){
     if(Math.abs(x)>46||z>108)continue;
     const half=(kind==='post'?.12:kind==='Debris'?.72:.42)*scale;
@@ -49,10 +51,18 @@ export async function createPhysics(){
   controller.setCharacterMass(52);
   controller.setMaxSlopeClimbAngle(Math.PI*.28);
   controller.enableSnapToGround(.25);
-  let body,collider,fall=0;
+  let body,collider,fall=0,beached=false,aligned=false;
   const poses=crates.map(p=>({...p,rotation:{x:0,y:0,z:0,w:1}}));
 
   return {
+    floatBoats(state,dt){
+      if(beached)return;
+      if(!aligned){boats.align(state.time);aligned=true;}
+      world.timestep=dt;boats.before(state.time);
+      if(state.time>=30.85){boats.beach();beached=true;}
+      if(state.phase==='boat')world.step();
+      state.boats=boats.poses();
+    },
     move(state,dx,dz,dt){
       if(!body){
         body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()

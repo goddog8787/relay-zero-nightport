@@ -4,7 +4,7 @@ const en={
   bagObjective:'Pick up the dispatch pouch',signalObjective:'Carry the names to the relief party',
   tom:'Tom',sam:'Sam',station:'Aid post',letterSpot:'Letter',bag:'Dispatch',shelter:'Relief party',
   hold:'Hold {key} · {action}',recoverAction:'Recover the letter',helpAction:'Assist {name}',shelterAction:'Hand over the names',stationAction:'Help him settle',bagAction:'Take the pouch',
-  early:'6 June 1944. Dawn over Normandy.',boatControls:'Look toward the ramp. Mouse, arrows or swipe to turn.',boatLine:'“When it drops, keep moving. Find someone who needs a hand.”',
+  early:'A hand knocks twice against the wet boards. The next boat answers.',boatControls:'Look over the side. Drag, swipe or use the arrow keys.',boatLoss:'Shore gunfire. Two helmets disappear below the next gunwale.',boatLine:'“When it drops, keep moving. Find someone who needs a hand.”',
   landing:'The ramp drops. Use WASD or the left stick to wade ashore.',foundTom:'“Easy. I’ve got you, Tom. We’re heading to the rocks.”',
   foundSam:'“Stay with me, Sam. The aid post is just past the stones.”',firstSafe:'One man safe. There is still someone out there.',
   bothSafe:'Both men are with the medics. Pick up the dispatch pouch.',bagReady:'Two names. Carry them up to the relief party.',
@@ -16,8 +16,9 @@ const en={
   cancellation:'Return to the chapter',starting:'Loading the shoreline…',fallback:'Compatibility rendering'
 };
 const zh={
+  boatLoss:'岸上的機槍響了。鄰艇有兩頂頭盔跌到船舷下，再也沒有抬起來。',
   settings:'設定',titleDate:'諾曼第 · 1944 年 6 月 6 日',subtitle:'奧馬哈海灘',intro:'登陸艇的跳板即將放下。把兩名傷兵送到救護點，帶著他們的名字離開奧馬哈海灘。',
-  play:'開始序章',controls:'操作說明',shortGame:'約 3～5 分鐘',devices:'鍵盤滑鼠 · 手機觸控',history:'歷史筆記',pause:'暫停',
+  play:'開始序章',controls:'操作說明',shortGame:'約 2～3 分鐘',devices:'鍵盤滑鼠 · 手機觸控',history:'歷史筆記',pause:'暫停',
   composure:'鎮定',evacuated:'已救援',assist:'協助',steady:'穩住',rotate:'請將手機轉成橫向',rotateHelp:'轉成橫向後，序章會自動開始。如果畫面維持直向，請先開啟手機的自動旋轉。',
   back:'返回',language:'語言',quality:'畫質',auto:'自動',high:'高畫質',fast:'高幀率',sound:'音效',sensitivity:'視角靈敏度',
   gyro:'陀螺儀',off:'關閉',on:'開啟',padding:'搖桿外圍感應範圍',motion:'減少視角晃動',done:'完成',
@@ -33,7 +34,7 @@ const zh={
   bagObjective:'取回傳令袋',signalObjective:'把名字交給接應人員',
   tom:'湯姆',sam:'山姆',station:'救護點',letterSpot:'信件',bag:'傳令袋',shelter:'接應點',
   hold:'按住{key} · {action}',recoverAction:'撿起信件',helpAction:'協助{name}',shelterAction:'交出名單',stationAction:'協助安置',bagAction:'拿起傳令袋',
-  early:'1944 年 6 月 6 日。諾曼第的黎明。',boatControls:'轉動視角望向跳板。手機滑動右側畫面。',
+  early:'有人在濕木板上敲了兩下。隔壁那艘艇也敲了兩下。',boatControls:'往船舷外看。滑動、拖曳或按方向鍵轉頭。',
   boatLine:'「跳板一放下就走，看看誰需要搭把手。」',landing:'跳板落下。用 WASD 或左側搖桿涉水上岸。',
   foundTom:'「慢慢來，湯姆。我扶著你，我們去岩石那邊。」',foundSam:'「撐住，山姆。救護點就在那些石頭後面。」',
   firstSafe:'一人安全了，還有人在海灘上。',bothSafe:'兩人都已交給醫護。拿起傳令袋。',

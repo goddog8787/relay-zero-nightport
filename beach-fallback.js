@@ -1,3 +1,4 @@
+import {appendLaunches} from './launch-canvas.js';
 import {canvasCoast} from './strand-canvas.js';
 import {crates,people} from './beach-props.js';
 import {ground,project,locations} from './mission.js';
@@ -63,39 +64,10 @@ export function createCanvas(container){
       }
     }
     for(const p of people)if(state.carrying!==p.id&&!state.saved.includes(p.id))person(p.x,p.z,'down','#6b7054');
-    person(-9.7,51.6,'stand','#687454');
-    person(17.6,102.1,'stand','#535d46');
-    for(const [i,id] of state.saved.entries())person(-7.5+i*2.3,50.5,'down',id==='tom'?'#748062':'#69745a');
-    if(state.phase==='boat'||state.z<-23){
-      const z=state.phase==='boat'?state.z:-31;
-      for(const side of [-1,1]){
-        for(let i=0;i<6;i++){
-          const k=z-1.8+i*1.04;
-          item(side*2.04,.86,k,.22,1.64,1.05,'#48554b');
-          item(side*1.98,1.68,k,.29,.10,1.06,'#899482');
-          item(side*1.88,.82,k+.4,.12,1.52,.12,'#657264');
-        }
-      }
-      for(let i=0;i<10;i++)item(0,.055,z-.2+i*.47,3.95,.11,.47,i%2?'#565d4f':'#5d6657');
-      const open=Math.max(0,Math.min(1,(state.time-17)*1.34));
-      const rampZ=z+4.2;
-      for(let i=0;i<9;i++){
-        const x=-1.83+i*.456;
-        const top=1.7*(1-open)+.18,lean=open*2.13;
-        const pts=[to(x,.11,rampZ),to(x+.46,.11,rampZ),to(x+.46,top,rampZ+lean),to(x,top,rampZ+lean)];
-        if(pts.every(Boolean))draw.push({p:pts,d:pts.reduce((a,b)=>a+b.depth,0)/4,light:1.02,color:i%2?'#596658':'#626d5f'});
-      }
-      if(state.phase==='boat'){
-        const o=Math.sin(state.time*1.4)*.08;
-        item(.99,.81,z+2.12,.60,.67,.45,'#656c54');
-        item(.92+o,1.27,z+2.23,.38,.3,.39,'#71755d');
-        item(.92+o,1.43,z+2.25,.49,.19,.45,'#4f5b46');
-        item(.58,.79,z+2.17,.18,.46,.32,'#687353');
-        item(-1.07,.68,z+2.68,.54,.61,.41,'#6a7158');
-        item(-1.11+o,1.08,z+2.68,.36,.26,.33,'#8b8668');
-        item(-1.11+o,1.22,z+2.67,.48,.19,.43,'#4f5c48');
-      }
-    }
+    person(locations.station.x-1,locations.station.z+.8,'stand','#687454');
+    person(locations.shelter.x+1.6,locations.shelter.z+.7,'stand','#535d46');
+    for(const [i,id] of state.saved.entries())person(-4.5+i*1.3,21.6,'down',id==='tom'?'#748062':'#69745a');
+    appendLaunches(cam,state,w,h,draw);
     if(state.carrying){
       const x=cam.x+Math.sin(cam.yaw)*.94+Math.cos(cam.yaw)*.39;
       const z=cam.z+Math.cos(cam.yaw)*.94-Math.sin(cam.yaw)*.39;

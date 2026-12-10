@@ -1,3 +1,4 @@
+import {createLaunches} from './launch-render.js';
 import {buildCoast} from './strand-render.js';
 import {sunDirection} from './littoral.js';
 import * as T from './vendor/three.module.min.js';
@@ -50,22 +51,6 @@ function soldier(scene,x,z,down=false){
   box(body,0,1.16,-.20,.49,.13,.15,'#918467',cloth);
   if(down){body.rotation.x=Math.PI*.48;body.position.set(0,.31,-.44);}
   return group;
-}
-function landingCraft(scene){
-  const group=new T.Group(),hull=new T.Group();scene.add(group);group.add(hull);
-  box(hull,0,.025,.47,4.2,.25,8.2,'#515a54');
-  for(const side of [-1,1]){
-    box(hull,side*2.02,.56,.47,.20,1.09,8.2,'#5b6258');
-    box(hull,side*2.02,1.14,.47,.27,.12,8.25,'#818777');
-    for(let z=-2.9;z<4.1;z+=.83)box(hull,side*1.89,.50,z,.11,.83,.16,'#646c5d');
-  }
-  box(hull,0,.84,-3.64,4.18,1.48,.23,'#4e5953');
-  const ramp=new T.Group();ramp.position.set(0,.16,4.49);hull.add(ramp);
-  box(ramp,0,.83,.02,4.1,1.7,.23,'#616c60');
-  for(let x=-1.7;x<2;x+=.57)box(ramp,x,.84,-.13,.11,1.57,.08,'#798173');
-  const crew=[soldier(group,1.0,2.41),soldier(group,-1.09,2.5)];
-  crew.forEach((p,i)=>{p.position.y=0;p.scale.y=i===0?.78:.64;});
-  return {group,hull,ramp};
 }
 function markerBand(scene,x,z,color){
   const y=ground(x,z);
@@ -122,28 +107,28 @@ export function createBeach(container,onLoss){
   const coast=buildCoast(scene,()=>{
     container.dataset.coast='strand';renderer.shadowMap.needsUpdate=true;
   });
-  const boat=landingCraft(scene),down=new Map(people.map(o=>[o.id,soldier(scene,o.x,o.z,true)]));
-  soldier(scene,-9.7,51.6);soldier(scene,17.65,102.1);
-  const safe=[soldier(scene,-7.5,50.5,true),soldier(scene,-5.2,50.7,true)];
+  const flotilla=createLaunches(scene),down=new Map(people.map(o=>[o.id,soldier(scene,o.x,o.z,true)]));
+  soldier(scene,locations.station.x-1,locations.station.z+.8);soldier(scene,locations.shelter.x+1.6,locations.shelter.z+.7);
+  const safe=[soldier(scene,-4.5,21.5,true),soldier(scene,-3.2,21.7,true)];
   const stone=markerBand(scene,locations.station.x,locations.station.z,0xe9ce99);
   const trail=markerBand(scene,locations.shelter.x,locations.shelter.z,0xe6e0ab);
   const pouch=assetAnchor(scene,locations.bag.x,locations.bag.z);
   const proxy=box(pouch,0,.22,0,.58,.41,.40,'#8c7b51');
   const letter=assetAnchor(scene,locations.letter.x,locations.letter.z);
   box(letter,0,.055,0,.29,.10,.19,'#c0aa7b');
-  const cargo=assetAnchor(scene,-8.8,51.5),crate=box(cargo,0,.26,0,.72,.52,.51,'#827256');
+  const cargo=assetAnchor(scene,-6.7,22.5),crate=box(cargo,0,.26,0,.72,.52,.51,'#827256');
   const crateMeshes=crates.map(p=>box(scene,p.x,p.y,p.z,p.w,p.h,p.d,p.color));
   let shadowX=Infinity,shadowZ=Infinity,shadowTick=-1;
   loadTripo({
-    boat:{group:boat.group,proxy:boat.hull,size:[4.2,1.86,8.3]},
+    boat:flotilla.boatSlot,
     aidCrate:{group:cargo,proxy:crate,size:[.72,.58,.70]},
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
   }).catch(()=>{});
   function resize(quality){
     const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);
     const compact=matchMedia('(pointer: coarse)').matches;
-    const cap=quality==='high'?(compact?1.48:1.85):(compact?1.03:1.26);
-    const budget=quality==='high'?(compact?2150000:3300000):(compact?1100000:2000000);
+    const cap=quality==='fast'?.85:quality==='high'?(compact?1.48:1.85):(compact?1.03:1.26);
+    const budget=quality==='fast'?750000:quality==='high'?(compact?2150000:3300000):(compact?1100000:2000000);
     renderer.setPixelRatio(Math.min(cap,devicePixelRatio,Math.sqrt(budget/(w*h))));
     const shadowSize=quality==='high'?1024:compact?512:768;
     if(sun.shadow.mapSize.x!==shadowSize){
@@ -155,15 +140,12 @@ export function createBeach(container,onLoss){
   function render(camera,state){
 
     const x=camera.x,y=camera.y,z=camera.z;
-    const q=Math.cos(camera.pitch);
+    const q=Math.cos(camera.pitch+(camera.deckPitch??0));
     view.position.set(-x,y,z);
     coast.update(view,state);
-    view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch),z+Math.cos(camera.yaw)*q);
-    boat.group.visible=state.z< -17;
-    boat.group.position.z=state.phase==='boat'?state.z:-31;
-    const opening=T.MathUtils.smoothstep(state.time,12.7,17.3);
-    boat.ramp.rotation.x=-Math.PI*.48*opening;
-    boat.group.rotation.z=state.phase==='boat'?Math.sin(state.time*1.45)*.012:0;
+    view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
+    view.rotateZ(camera.roll??0);
+    flotilla.update(view,state);
     for(const [id,mesh] of down)mesh.visible=state.carrying!==id&&!state.saved.includes(id);
     safe.forEach((mesh,i)=>{mesh.visible=state.saved.length>i;});
     stone.visible=state.phase==='rescue'||state.phase==='bag';
@@ -200,7 +182,7 @@ export function createBeach(container,onLoss){
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
-    coast.dispose();delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
+    flotilla.dispose();coast.dispose();delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }
