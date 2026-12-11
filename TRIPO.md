@@ -1,4 +1,4 @@
-# First Light · Greyhaven Pier
+# First Light · Neptune Vanguard
 
 The coastal FBX supplied by the artist contained a scene on a rectangular base. Three details with original UVs and PBR maps are in `assets/strand-props.glb`. The renderer instances them along the coast. Sand, bluffs, clouds and breaking-wave textures draw on the supplied references.
 

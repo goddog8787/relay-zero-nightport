@@ -37,6 +37,7 @@ export function crossingAudio(ctx,noise){
       const now=ctx.currentTime;
       if(!active){active=true;mix.gain.setTargetAtTime(.75,now,.13);}
       if(onBoat&&last>=0){
+        for(const [at,pan] of [[8.7,.76],[11.45,-.73],[15.9,.95]])if(last<at&&t>=at&&t-at<.35)burst(now,pan,3,.25);
         for(const [at,pan] of knocks)if(last<at&&t>=at&&t-at<.35)knock(now,pan);
       }
       const muffled=t>15.6&&t<17.15;

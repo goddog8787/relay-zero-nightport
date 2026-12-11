@@ -8,7 +8,7 @@ function imageMap(name,color=false,mirror=false){
   const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href);
   map.wrapS=map.wrapT=mirror?T.MirroredRepeatWrapping:T.RepeatWrapping;
   map.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;
-  map.anisotropy=4;
+  map.anisotropy=8;
   return map;
 }
 const atmosphere=`
@@ -53,7 +53,10 @@ export function buildCoast(scene,ready){
   seabed.rotateX(-Math.PI/2);
   const pos=seabed.attributes.position;
   for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i)+53;
+    const u=pos.getX(i)/420,v=(pos.getZ(i)+130)/260;
+    // Concentrate terrain samples where the player can walk.
+    const x=Math.sign(u)*(Math.abs(u)*62+358*Math.abs(u)**4);
+    const z=v<.16?-77+v*350:v<.82?-21+(v-.16)*121.21:59+(v-.82)*688.9;
     pos.setXYZ(i,x,beachSurface(-x,z),z);
   }
   seabed.computeVertexNormals();
@@ -72,6 +75,10 @@ export function buildCoast(scene,ready){
       float pools=smoothstep(.60,.69,basin)*(1.-smoothstep(32.,78.,coastDist));
       vec3 grit=texture2D(map,bp*.40).rgb;
       vec3 gravel=texture2D(map,mat2(.81,.59,-.59,.81)*bp*.155).rgb;
+      float nearDetail=1.-smoothstep(5.,21.,distance(cameraPosition,beachPos));
+      float fine=texture2D(field,bp*2.8).r-.5;
+      float ridges=sin(bp.y*28.+4.*texture2D(field,bp*.28).r+1.4*sin(bp.x*1.1));
+      diffuseColor.rgb*=1.+nearDetail*(.20*fine+.041*ridges)*(1.-.78*pools);
       diffuseColor.rgb*=mix(grit,gravel,.28)*mix(vec3(.96,.97,1.0),vec3(.38,.47,.54),wet)*(.84+.37*basin);
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',

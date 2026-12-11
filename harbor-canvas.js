@@ -1,4 +1,4 @@
-import {pier,structures,mooringPosts,gateZ,deckHeight,batteries} from './harbor-layout.js';
+import {pier,structures,mooringPosts,gateZ,deckHeight} from './harbor-layout.js';
 import {ground,beachSurface,project} from './mission.js';
 import {ease} from './crossing.js';
 import {defenders} from './garrison.js';
@@ -54,20 +54,35 @@ export function appendHarbor(camera,state,w,h,draw,box){
   for(const side of [-1,1])line([x+side*2.72,D,gateZ],[x+side*2.72,D+3.5,gateZ],.2,'#434e4b');
   for(const y of [.22,1.45])line([x-2.65,D+y+lift,gateZ],[x+2.65,D+y+lift,gateZ],.12,'#75664e');
   for(let i=-4;i<=4;i++)line([x+i*.585,D+lift+.12,gateZ],[x+i*.585,D+lift+1.68,gateZ],.08,'#75664e');
-  const poleX=23.45,poleZ=-22.8;
-  line([poleX,D,poleZ],[poleX,D+5.03,poleZ],.115,'#626b64');
+  const poleX=11.5,poleZ=46,poleY=beachSurface(poleX,poleZ);
+  line([poleX,poleY,poleZ],[poleX,poleY+5.03,poleZ],.115,'#626b64');
   const raised=Number.isFinite(state.retreatAt)?.58+.42*ease((state.time-state.retreatAt)/2.9):state.phase==='head'?state.control*.58:0;
   if(raised>.01){
-    const y=D+.67+4.19*raised;
+    const y=poleY+.67+4.19*raised;
     for(let i=0;i<13;i++){
       const top=y-i*.106,end=top+.12*Math.sin(state.time*3.9+i*.09);
       face([[poleX,top,poleZ],[poleX-2.5,end,poleZ+.34],[poleX-2.5,end-.106,poleZ+.34],[poleX,top-.106,poleZ]],i%2?'#d5cdb6':'#914d43');
     }
     face([[poleX,y,poleZ-.02],[poleX-1,y+.01,poleZ+.09],[poleX-1,y-.59,poleZ+.09],[poleX,y-.62,poleZ-.02]],'#405665');
   }
-  defenders(state).forEach(a=>{if(a.visible)box(a.x,a.y+.62,a.z,.49,1.14,.31,'#555d55');});
-  const hit=state.hits.at(-1);if(hit&&state.time-hit.at<.5&&(state.time-hit.at)%.16<.07){
-    const b=batteries[hit.source];line([b.x,b.y,b.z],[b.x+.45,b.y+.10,b.z-.5],.16,'#ffdb9b');
-    line([b.x,b.y,b.z],[(state.x+b.x)*.5,(b.y+1.5)*.5,(state.z+b.z)*.5],.022,'#e6cba4');
+  if(lift<2)for(let k=0;k<86;k++){
+    const coil=i=>{const x=-3.5+i*.165;return [x,beachSurface(x,32)+.69+.43*Math.sin(i*1.7)-lift,32+.38*Math.cos(i*1.7)];};
+    line(coil(k),coil(k+1),.025,'#515048');
+  }
+  defenders(state).forEach((a,i)=>{
+    if(!a.visible)return;
+    const q=1-a.fall*.76,y=a.y,step=Math.sin(state.time*7+i)*a.pace;
+    const x=a.x+a.fall*.4,z=a.z;
+    box(x,y+q*1.02,z,.48,.70*q,.30,'#56615c');
+    box(x,y+q*1.52,z,.32,.27*q,.31,'#555c55');
+    for(const side of [-1,1]){
+      line([x+side*.14,y+q*.78,z],[x+side*.16,y+.08,z+side*step*.35],.16,'#505851');
+      line([x+side*.21,y+q*1.24,z],[x+side*.18,y+q*(.93+a.firing*.27),z-.22],.13,'#62695e');
+    }
+  });
+  for(const p of state.projectiles){
+    const u=(state.time-p.at)/p.duration;if(u>1)continue;
+    const point=t=>['x','y','z'].map(k=>p.origin[k]+t*(p.end[k]-p.origin[k]));
+    line(point(Math.max(0,u-.12)),point(u),.035,'#ffdda3');
   }
 }

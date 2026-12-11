@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {pier,gateZ,structures,mooringPosts,batteries,deckHeight} from './harbor-layout.js';
+import {pier,gateZ,structures,mooringPosts,deckHeight} from './harbor-layout.js';
 import {beachSurface} from './mission.js';
 import {ease} from './crossing.js';
 
@@ -41,7 +41,7 @@ export function createHarbor(scene) {
     plank:standard('#e3e0d5',.68,0,oak),timber:standard('#83765f',.88,0,wood),
     stone:standard('#aaafa1',.92,0,concrete),iron:standard('#424b48',.57,.48),
     rust:standard('#837054',.77,.30,concrete),blue:standard('#596e71',.71,.28),
-    rope:standard('#9f8c68',.98),dark:standard('#262f2c',.91),roof:standard('#67797a',.59,.43),
+    canvas:standard('#a49674',.98,0,concrete),rope:standard('#9f8c68',.98),dark:standard('#262f2c',.91),roof:standard('#67797a',.59,.43),
     lamp:new T.MeshBasicMaterial({color:'#ffcf85'}),side:standard('#bfc2b0',.75,0,concrete)
   };
   mats.plank.normalMap=grain;mats.plank.normalScale.set(.68,.68);
@@ -105,6 +105,34 @@ export function createHarbor(scene) {
   }
   for(const a of structures){
     const y=beachSurface(a.x,a.z);
+    if(a.kind==='wreck'){
+      block(mats.dark,a.x,y+.53,a.z,a.w,1.02,a.d);
+      for(const side of [-1,1])for(let j=0;j<5;j++){
+        put(ball,mats.iron,coord(a.x+(j-2)*.76,y+.48,a.z+side*1.12),[.43,.44,.21]);
+      }
+      block(mats.iron,a.x,y+1.09,a.z,3.86,.70,2.1,0,.045,.05);
+      put(ball,mats.rust,coord(a.x+.26,y+1.55,a.z),[1.01,.49,.77]);
+      beam(mats.iron,[a.x+.55,y+1.65,a.z],[a.x+2.25,y+1.51,a.z-.47],.115);
+      continue;
+    }
+    if(a.kind==='casemate'){
+      const front=a.z-a.d*.5,top=y+a.h;
+      // The aperture is recessed behind two projecting cheeks and a chamfered canopy.
+      block(mats.stone,a.x,y+a.h*.30,a.z,a.w,a.h*.60,a.d);
+      block(mats.stone,a.x,y+a.h*.77,a.z+.38,a.w-.28,a.h*.45,a.d-.78);
+      block(mats.dark,a.x,y+a.h*.745,front+.73,a.w*.76,a.h*.29,.095);
+      for(const side of [-1,1]){
+        block(mats.stone,a.x+side*a.w*.438,y+a.h*.75,front+.17,a.w*.124,a.h*.34,.9);
+        block(mats.side,a.x+side*a.w*.394,y+a.h*.74,front+.041,.32,a.h*.30,.70,0,side*.37);
+      }
+      block(mats.stone,a.x,top-.014,a.z,a.w+.43,.38,a.d+.52);
+      block(mats.side,a.x,top+.195,a.z,a.w+.22,.10,a.d+.32);
+      for(let j=0;j<6;j++){
+        const x=a.x+(j/5-.5)*a.w*.86;
+        block(mats.side,x,y+a.h*.39,front-.015,.025,a.h*.42,.025);
+      }
+      continue;
+    }
     block(a.kind==='hut'?mats.blue:mats.stone,a.x,y+a.h/2,a.z,a.w,a.h,a.d);
     if(a.kind==='wall'){
       block(mats.side,a.x,y+a.h+.06,a.z,a.w+.13,.15,a.d+.14);
@@ -130,14 +158,14 @@ export function createHarbor(scene) {
       for(let j=-2;j<=2;j++)block(mats.stone,a.x+j*a.w*.145,y+a.h*.75,front-.11,.16,.47,.23);
     }
   }
-  // Surface silhouettes and wind-torn awnings mark the enemy emplacements.
-  for(let i=0;i<batteries.length;i++){
-    const b=batteries[i],side=i===2;
-    if(side)block(mats.dark,b.x+.28,b.y,b.z,.18,.53,2.7);
-    const a=[b.x+(side?.34:0),b.y,b.z+(side?0:.34)];
-    const end=[b.x-(side?.46:0),b.y,b.z-(side?0:.46)];
-    beam(mats.iron,a,end,.105);
-    block(mats.dark,a[0],a[1]-.065,a[2],.43,.22,.49);
+  // Earth-stained courses and uneven shoulders break up the outline of the ridge.
+  for(const [cx,cz,rows] of [[5.1,47.1,5],[12.3,47.45,5],[-8.2,19.2,5],[-14.2,10.9,4],[.1,34.5,4],[7.3,36.7,3]]){
+    for(let k=0;k<rows*2-1;k++){
+      const upper=k>=rows,j=upper?k-rows:k;
+      const x=cx+(j-(rows-1)*.5+(upper?.48:0))*.68,z=cz+.30*Math.sin(j*.78);
+      const y=beachSurface(x,z)+.14+(upper?.23:0);
+      put(ball,mats.canvas,coord(x,y,z),[.45,.177,.29],[.02,j*.13,.06*Math.sin(k)]);
+    }
   }
   // A lattice cargo derrick gives the pier a distinct silhouette from the water.
   const craneX=26.9,craneZ=-15.5;
@@ -178,10 +206,10 @@ export function createHarbor(scene) {
   function gateBar(x,y,w,h){const m=new T.Mesh(box,mats.rust);m.scale.set(w,h,.16);m.position.set(x,y,0);m.castShadow=true;gate.add(m);}
   for(let i=-4;i<=4;i++)gateBar(i*.585,.93,.059,1.8);
   for(const y of [.14,.82,1.66])gateBar(0,y,5.45,.116);
-  const flagPos=[23.45,D,-22.8];
-  cylinder(mats.iron,flagPos[0],D+2.5,flagPos[2],.078,5);
-  cylinder(mats.blue,flagPos[0],D+.27,flagPos[2],.21,.52);
-  put(ball,mats.rust,coord(flagPos[0],D+5.03,flagPos[2]),[.13,.13,.13]);
+  const flagPos=[11.5,beachSurface(11.5,46),46];
+  cylinder(mats.iron,flagPos[0],flagPos[1]+2.5,flagPos[2],.078,5);
+  cylinder(mats.blue,flagPos[0],flagPos[1]+.27,flagPos[2],.21,.52);
+  put(ball,mats.rust,coord(flagPos[0],flagPos[1]+5.03,flagPos[2]),[.13,.13,.13]);
   const flagGeo=new T.PlaneGeometry(2.7,1.39,32,15);
   flagGeo.translate(1.35,-.695,0);
   const flag=new T.Mesh(flagGeo,new T.MeshStandardMaterial({map:flagTex,side:T.DoubleSide,roughness:.95}));
@@ -207,6 +235,16 @@ export function createHarbor(scene) {
     const m=new T.Mesh(geom,mat);m.castShadow=m.receiveShadow=true;scene.add(m);
   }
   rollers.forEach(g=>g.dispose());round.dispose();ball.dispose();
+  const wire=new T.Group();scene.add(wire);
+  for(let j=0;j<7;j++){
+    const x=3.6+(j-3)*2.05,z=32;
+    const pts=Array.from({length:97},(_,k)=>{
+      const angle=k*Math.PI/12,wx=x+(k/96-.5)*2.05;
+      return coord(wx,beachSurface(wx,z)+.68+Math.sin(angle)*.43,z+Math.cos(angle)*.38);
+    });
+    const g=new T.BufferGeometry().setFromPoints(pts);
+    wire.add(new T.Line(g,new T.LineBasicMaterial({color:0x464439})));
+  }
   const bursts=Array.from({length:3},()=>{
     const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:'#ffddb1'}));m.visible=false;scene.add(m);return m;
   });
@@ -234,7 +272,7 @@ export function createHarbor(scene) {
     const win=s.phase==='won'||s.phase==='done';
     const raising=win?.58+.42*ease((s.time-s.retreatAt)/2.9):s.phase==='head'?s.control*.58:0;
     flag.visible=raising>.012;
-    flag.position.copy(coord(flagPos[0],D+.67+raising*4.19,flagPos[2]));
+    flag.position.copy(coord(flagPos[0],flagPos[1]+.67+raising*4.19,flagPos[2]));
     if(flag.visible){
       for(let i=0;i<cloth.count;i++){
         const u=rest[i*3],v=rest[i*3+1],f=u/2.7,wave=Math.sin(4*u+v*1.4-s.time*4.5);
@@ -242,7 +280,8 @@ export function createHarbor(scene) {
       }
       cloth.needsUpdate=true;flagGeo.computeVertexNormals();
     }
-    const hit=s.hits.at(-1),age=hit?s.time-hit.at:9;
+    const freshHit=s.hits.at(-1);
+    const hit=Number.isFinite(s.gateAt)&&s.time-s.gateAt<1.15?{at:s.gateAt,x:3.6,z:32,source:1}:freshHit,age=hit?s.time-hit.at:9;
     debris.visible=!!hit&&age>=0&&age<1.15;
     if(debris.visible){
       const deck=deckHeight(hit.x,hit.z),sea=deck==null&&hit.z<1;
@@ -258,16 +297,20 @@ export function createHarbor(scene) {
       }
       grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
     }
-    const flash=age<.54&&(age%.16)<.08;
-    bursts.forEach((m,i)=>{m.visible=flash&&hit.source===i;if(m.visible){
-      const b=batteries[i];m.position.copy(coord(b.x,b.y,b.z));m.scale.set(.27,.19,.71);
-    }});
-    streak.visible=flash;
-    if(flash){
-      const b=batteries[hit.source],u=(age%.16)/.16,from=coord(b.x,b.y,b.z),to=coord(s.x+.85,1.35+(s.physicalY??0),s.z+1.1);
-      for(let i=0;i<3;i++){const a=(u+i*.30)%1;
-        from.clone().lerp(to,a).toArray(lines,i*6);from.clone().lerp(to,Math.min(1,a+.055)).toArray(lines,i*6+3);}
-      trace.attributes.position.needsUpdate=true;
-    }
+    wire.position.y=-1.6*raised;
+    const flying=s.projectiles.filter(p=>s.time-p.at<=p.duration);
+    bursts.forEach((m,i)=>{
+      const p=flying[i],age=p?s.time-p.at:1;
+      m.visible=age<.14;
+      if(m.visible){m.position.copy(coord(p.origin.x,p.origin.y,p.origin.z));m.scale.set(.16,.16,.28);}
+    });
+    streak.visible=flying.length>0;
+    trace.setDrawRange(0,Math.min(3,flying.length)*2);
+    flying.slice(0,3).forEach((p,i)=>{
+      const u=(s.time-p.at)/p.duration,from=coord(p.origin.x,p.origin.y,p.origin.z),to=coord(p.end.x,p.end.y,p.end.z);
+      from.clone().lerp(to,Math.max(0,u-.12)).toArray(lines,i*6);
+      from.lerp(to,u).toArray(lines,i*6+3);
+    });
+    trace.attributes.position.needsUpdate=true;
   },dispose(){dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();}};
 }

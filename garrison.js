@@ -1,35 +1,25 @@
 import {ease} from './crossing.js';
-import {pier,batteries} from './harbor-layout.js';
-import {walkingSurface,ground} from './mission.js';
+import {walkingSurface,beachSurface} from './mission.js';
+import {posts,soldier} from './battlefield.js';
 
-export function squadAdvance(s,id,i,base) {
-  if(s.time<29 || i%4!==0 || id>2 || i===4&&id===1) return null;
-  const n=id*5+i/4,delay=n*.33;
-  const side=n%2?1:-1,offset=(n%4-1.5)*.86;
-  const rally={x:-6+side*(2.4+n%3),z:14+(n%4)*1.2};
-  const entry={x:pier.x+offset,z:17.5+n%3};
-  const finish={x:pier.x+side*(1.25+n%3*.55),z:-17-n%6*.83};
-  let x=base.x,z=base.z,pace=0,yaw=0;
-  function leg(to,from,since,duration) {
-    const u=(s.time-since-delay)/duration;
+export function squadAdvance(s,id,i,base){
+  if(s.time<29||i%2!==0||id>4)return null;
+  const n=id*9+i/2,lane=(n%7-3)*.78,rank=Math.floor(n/7)%5;
+  const rally={x:-5+lane*1.6,z:12+rank*1.25};
+  const signal={x:4+lane,z:26+rank*.92};
+  const hill={x:8+lane*1.9,z:38+rank*1.18};
+  const reserve=id>=3;
+  let x=base.x,z=base.z,yaw=0,pace=0;
+  function leg(to,start,duration){
+    const u=(s.time-start-rank*.62)/duration;
     if(u<=0)return;
-    const k=ease(u);
-    x=from.x+(to.x-from.x)*k;z=from.z+(to.z-from.z)*k;
-    yaw=Math.atan2(to.x-from.x,to.z-from.z);
-    pace=u<1?Math.sin(Math.PI*u)**.4:0;
+    const k=ease(u),dx=to.x-x,dz=to.z-z;
+    x+=dx*k;z+=dz*k;yaw=Math.atan2(dx,dz);pace=u<1?Math.min(1,Math.sin(Math.PI*u)*3):0;
   }
-  leg(rally,base,29,11);
-  const staged={x,z};
-  leg(entry,staged,s.wallAt,11);
-  leg(finish,{x,z},Math.max(s.gateAt+1,s.wallAt+11),19);
-  return {x,z,y:walkingSurface(x,z),yaw,pace};
+  leg(rally,reserve?s.gateAt:29,10+rank);
+  leg(signal,reserve?s.gateAt+14:s.wallAt,10);
+  leg(hill,reserve?s.retreatAt:s.gateAt+1,10+rank);
+  const firing=!reserve&&s.phase!=='won'&&s.phase!=='done'&&pace<.08&&Math.sin(s.time*2.2+n)>.87?1:0;
+  return {x,z,y:walkingSurface(x,z),yaw:pace>.05?yaw:.08*Math.sin(n),pace,firing};
 }
-export function defenders(s) {
-  const withdraw=Number.isFinite(s.retreatAt)?ease((s.time-s.retreatAt+1)/3.7):
-    s.phase==='head'?ease((s.control-.83)/.17)*.18:0;
-  return batteries.map((b,i)=>({
-    x:b.x+1.04+withdraw*1.7,z:b.z+1.22+withdraw*4,
-    y:ground(b.x,b.z)+(i===2?1.4:1.8)-withdraw*1.4,yaw:Math.PI+i*.45,
-    visible:withdraw<.98
-  }));
-}
+export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}

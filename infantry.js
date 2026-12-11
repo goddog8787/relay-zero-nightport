@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
 
 const deformation=`
+attribute float firingPose;
 attribute vec2 jointMotion;
 attribute vec4 movement;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
@@ -11,7 +12,13 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   float stepAngle=sin(movement.x)*movement.y*side;
   float pivot=joint<2.5?.50:.805;
   if(joint>.5){
-    float theta=stepAngle*(joint<2.5?.51:.29);
+    float theta=stepAngle*(joint<2.5?.74:-.51);
+    if(joint>2.5)theta-=.68*firingPose;
+    if(joint<2.5){
+      float blend=1.-smoothstep(.18,.29,position.y);
+      vec2 shin=normalOnly?vec2(0.):vec2(.265,0.);
+      v.yz=shin+bend(-max(0.,-stepAngle)*blend*.84)*(v.yz-shin);
+    }
     vec2 hinge=normalOnly?vec2(0.):vec2(pivot,0.);
     v.yz=hinge+bend(theta)*(v.yz-hinge);
   }
@@ -20,6 +27,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   v.yz=waist+bend(.38*movement.z*top)*(v.yz-waist);
   float neck=smoothstep(.835,.872,position.y);
   v.xz=bend(neck*movement.w)*v.xz;
+  if(!normalOnly)v.y+=.017*abs(cos(movement.x))*movement.y-.045*movement.z;
   return v;
 }`;
 function animateShader(material){
@@ -31,7 +39,7 @@ function animateShader(material){
   return material;
 }
 export function createInfantry(scene,ready) {
-  const max=132,pose=new T.Object3D(),color=new T.Color();
+  const max=160,pose=new T.Object3D(),color=new T.Color();
   const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3.2);
   let closed=false,quality='auto',map=null,readyForFrames=false;
   const material=animateShader(new T.MeshStandardMaterial({roughness:.91,metalness:.016}));
@@ -49,6 +57,7 @@ export function createInfantry(scene,ready) {
       const g=part.geometry;
       part.material.dispose();
       if(closed){g.dispose();continue;}
+      g.setAttribute('firingPose',new T.InstancedBufferAttribute(new Float32Array(max),1).setUsage(T.DynamicDrawUsage));
       g.setAttribute('jointMotion',g.getAttribute('uv1'));
       g.setAttribute('movement',new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage));
       const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
@@ -67,7 +76,7 @@ export function createInfantry(scene,ready) {
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       for(const m of batches)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       bounds.center.set(-x,y+height*.55,z);
@@ -82,10 +91,11 @@ export function createInfantry(scene,ready) {
       if(german)color.setRGB(value*.65,value*.77,value*.84);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
       m.setColorAt(i,color);
+      m.geometry.attributes.firingPose.setX(i,firing);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },
     end(){for(const m of batches){
-      m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
+      m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},
     dispose(){

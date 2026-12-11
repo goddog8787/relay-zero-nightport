@@ -1,7 +1,8 @@
 import {passengerEye} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
-import {createMission,step,walkingSurface,objective,onObjective,hitAngle,hitLife,project,boatSeconds} from './mission.js';
-import {sectorOrder,batteries} from './harbor-layout.js';
+import {createMission,step,walkingSurface,objective,onObjective,ridgeCount,hitAngle,hitLife,project,boatSeconds} from './mission.js';
+import {defenders} from './garrison.js';
+import {sectorOrder} from './harbor-layout.js';
 import {getText} from './omaha-text.js';
 import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
@@ -287,22 +288,31 @@ function updateHud(){
   ui.actionPrompt.hidden=!inside||!!s.recover;
   if(inside)ui.actionText.textContent=t(phase==='gate'?'turnWinch':'autoCapture',
     {key:mobile?t('actButton'):'E',n:Math.floor(100*s.control)});
+  if(inside&&p&&!p.seconds)ui.actionText.textContent=t('routeHint');
+  if(phase==='head'&&ridgeCount(s)<2)ui.tracking.textContent=t('guardCount',{n:ridgeCount(s)})+' · '+t(p.label);
+  if(inside&&phase==='head'&&ridgeCount(s)<2)ui.actionText.textContent=t('guardCount',{n:ridgeCount(s)});
   ui.actionBar.style.width=(s.control*100)+'%';
-  ui.fire.hidden=phase!=='head';ui.assist.hidden=phase!=='gate';
+  ui.fire.hidden=!['wall','gate','head'].includes(phase);ui.assist.hidden=phase!=='gate'||Number.isFinite(s.breachAt);
+  if(phase==='gate'&&Number.isFinite(s.breachAt)){ui.actionPrompt.hidden=false;ui.actionText.textContent=t('breachClock',{n:Math.max(0,Math.ceil(s.breachAt-s.time))});}
   ui.clock.textContent=time(s.time);ui.nerve.style.width=s.health+'%';ui.nerve.dataset.low=String(s.health<40);
   ui.count.textContent=s.secured+' / '+sectorOrder.length;
 }
 function marker(){
-  const p=objective(state);
+  let p=objective(state),guard=false;
+  if(state.phase==='head'&&state.waypoint>0&&ridgeCount(state)<2){
+    const alive=defenders(state).slice(12).filter(a=>a.active);
+    let least=Infinity;
+    for(const a of alive){const distance=Math.hypot(a.x-state.x,a.z-state.z);if(distance<least){least=distance;p={...a,label:'ridgeGuard'};guard=true;}}
+  }
   if(!p){ui.marker.hidden=true;return;}
   const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight,bearing=hitAngle(p,state.x,state.z,camera.yaw);
   const m=project({x:p.x,z:p.z,y:walkingSurface(p.x,p.z)+1.45},camera,w,h);
-  const inside=onObjective(state);
+  const inside=!guard&&onObjective(state);
   ui.marker.hidden=inside;
   if(inside)return;
   const onScreen=m&&m.x>=28&&m.x<=w-28;
   ui.marker.style.left=(onScreen?clamp(m.x,50,w-50):bearing<0?57:w-57)+'px';
-  ui.marker.style.top=(onScreen?clamp(m.y,h*.25,h*.64):h*.44)+'px';
+  ui.marker.style.top=(onScreen?clamp(m.y-(guard?26:0),h*.23,h*.67):h*.44)+'px';
   ui.marker.firstElementChild.textContent=onScreen?'◇':bearing<0?'◀':'▶';
   ui.marker.lastElementChild.textContent=t(p.label);
 }
@@ -313,7 +323,7 @@ function damageHud(){
   for(let i=0;i<nodes.length;i++){
     const hit=hits[hits.length-1-i],arc=nodes[i];
     if(!hit){arc.style.opacity=0;continue;}
-    const angle=hitAngle(batteries[hit.source],state.x,state.z,camera.yaw);
+    const angle=hitAngle(hit.origin,state.x,state.z,camera.yaw);
     const fade=clamp((hitLife-state.time+hit.at)/.79,0,1);
     arc.style.transform='rotate('+angle+'rad)';
     arc.style.opacity=String(fade*(i===0?1:.58));
@@ -344,12 +354,14 @@ function frame(now){
   if(state.phase==='boat')introBeat();
   for(const event of events){
     if(event==='complete'){updateHud();finish();return;}
-    if(event==='incoming'){
-      const cue=state.hits.at(-1);
-      if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(batteries[cue.source],state.x,state.z,camera.yaw)));
+    if(event==='incoming')continue;
+    if(event==='enemyFire'){
+      const cue=state.projectiles.at(-1);
+      if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)));
       continue;
     }
     if(event==='returnFire'){if(options.sound)soundscape?.reply();continue;}
+    if(event==='gateTaken')wash(.41,.88,290);
     if(event==='landing')wash(.24,.79,490);
     speak(event);
   }
@@ -365,9 +377,9 @@ function frame(now){
       (options.motion?0:Math.sin(state.time*8.6)*state.move*.018+Math.cos(state.time*31)*shake*.07);
   }
   if(state.phase==='won'&&!input.x&&!input.z&&!options.motion){
-    const flag={x:23.45,z:-22.8},k=1-Math.exp(-dt*1.65);
+    const flag={x:11.5,z:46},k=1-Math.exp(-dt*1.65);
     camera.yaw+=hitAngle(flag,state.x,state.z,camera.yaw)*k;
-    const vertical=Math.atan2(5.35-camera.y,Math.max(.5,Math.hypot(flag.x-state.x,flag.z-state.z)));
+    const vertical=Math.atan2(walkingSurface(flag.x,flag.z)+4.8-camera.y,Math.max(.5,Math.hypot(flag.x-state.x,flag.z-state.z)));
     camera.pitch+=(vertical-camera.pitch)*k;
   }
   if(options.sound)soundscape?.update(state.time,boat);

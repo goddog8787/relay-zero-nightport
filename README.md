@@ -1,13 +1,13 @@
-# FIRST LIGHT · Greyhaven Pier
+# FIRST LIGHT · Neptune Vanguard
 
-[Play the landing](https://goddog8787.github.io/relay-zero-nightport/)
+[Play Chapter Zero](https://goddog8787.github.io/relay-zero-nightport/)
 
-A short first-person chapter set during the Normandy landings. Greyhaven Pier, its garrison and the company’s assault are fictional. The player lands with a flotilla, takes the seawall, operates the harbour gate and holds the pierhead until the Allied flag goes up.
+Land with a fictional engineer attached to the 29th Infantry Division. Follow the tide marker past a burned-out tank, rally at the seawall, signal the engineers and advance through the opening. Drive back two of the six ridge guards and hold the flag to bring the next wave ashore. The strongpoint and events are fictional.
 
-On a computer, use WASD to move, the mouse or arrow keys to turn, E to work the winch and Space to brace. Left click or F returns fire during the last push. On a phone, rotate to landscape, move with the joystick and swipe to look. The Use and Fire buttons also support dragging to turn the camera. A red arc indicates the direction a hit came from. Ground already secured remains yours after regrouping.
+Move with WASD, look with the mouse or arrows, fire with left click or F after landing, brace with Space and signal with E. On phones, rotate to landscape, use the left stick to move and drag on Fire to look while firing. A red arc appears when an enemy projectile connects.
 
-The chapter uses Three.js WebGL 2, instanced infantry with distance-based detail, and Rapier for boat buoyancy, cargo, player collision and the pier ramp and gate. Browsers without WebGL 2 use the Canvas renderer. Settings include graphics quality, language, gyroscope, sensitivity, joystick range and reduced camera shake.
+The game uses Three.js, distance-based instanced infantry and Rapier boat, cargo and player physics. A Canvas renderer is available when WebGL 2 cannot run. Settings include English and Traditional Chinese, graphics quality, sensitivity, gyroscope and joystick reach.
 
-The distributed files are ready to serve over HTTP. To play a downloaded copy on a computer with Python, extract the ZIP, open a terminal in the extracted folder and run `python -m http.server 8000`. Visit `http://localhost:8000`.
+To play a downloaded build, extract the ZIP and serve its folder with `python -m http.server 8000`. Open `http://localhost:8000`.
 
-See `vendor/LICENSE` for Three.js, `vendor/rapier/LICENSE` for Rapier and `TRIPO.md` for the coastal scene and character assets.
+See vendor/LICENSE, vendor/rapier/LICENSE and TRIPO.md for licenses and asset credits.

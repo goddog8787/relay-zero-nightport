@@ -60,6 +60,8 @@ export function canvasCoast(){
             r=(sandPix?.[si]??147)*(1-.41*wet)*(1-glimmer)+r*glimmer;
             g=(sandPix?.[si+1]??129)*(1-.35*wet)*(1-glimmer)+g*glimmer;
             b=(sandPix?.[si+2]??107)*(1-.30*wet)*(1-glimmer)+b*glimmer;
+            const fine=((field?.[uv(wx*64,wz*64)]??128)-128)*.068*(1-wet)*sat(1-distance/15);
+            r+=fine;g+=fine;b+=fine;
           }
           const fog=sat((distance-75)/500)*.84;r+=(182-r)*fog;g+=(192-g)*fog;b+=(195-b)*fog;
         }

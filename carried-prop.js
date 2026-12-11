@@ -21,7 +21,7 @@ export function createCarriedProp(view){
   for(let i=0;i<4;i++)blob(skin,-.019+i*.0105,-.051,-.186+i*.006,.009,.017,.028,-.4,-.21);
   const flash=new T.Mesh(new T.SphereGeometry(.047,13,8),new T.MeshBasicMaterial({color:0xffcf83}));flash.position.set(0,-.002,-.557);holder.add(flash);
   return {update(state,quiet){
-    holder.visible=state.phase==='head'&&state.recover===0;
+    holder.visible=['wall','gate','head'].includes(state.phase)&&state.recover===0;
     if(!holder.visible)return;
     const age=state.time-state.flashAt,jerk=quiet?0:Math.max(0,1-age/.14);
     holder.position.set(.255,-.244+(quiet?0:.009*Math.sin(state.time*7)*state.move),-.46+jerk*.039);

@@ -56,7 +56,7 @@ export function createCanvas(container){
     appendLaunches(cam,state,w,h,draw);
     draw.sort((a,b)=>b.d-a.d);
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
-    if(state.phase==='head'&&!state.recover&&prop.naturalWidth){
+    if(['wall','gate','head'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
       const rise=cam.quiet?0:Math.max(0,1-(state.time-state.flashAt)/.14)*h*.018;
       c.drawImage(prop,w/2+h*.195,h*.475+rise,h*.805,h*.525);
       if(state.time-state.flashAt<.06){c.fillStyle='#ffce8a';c.beginPath();c.arc(w/2+h*.14,h*.59,Math.max(2,h*.012),0,Math.PI*2);c.fill();}

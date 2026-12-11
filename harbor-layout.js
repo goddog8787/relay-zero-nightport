@@ -4,14 +4,11 @@ export const pier = {
   width: 5.8, headWidth: 10.2
 };
 export const sectors = {
-  wall: {x: -5.8, z: 16, radius: 4.5, seconds: 8, label: 'wallName'},
-  gate: {x: 19, z: 12, radius: 3.4, seconds: 5.8, label: 'gateName'},
-  head: {x: 20.3, z: -20.4, radius: 4.0, seconds: 21, label: 'headName'}
+  wall: {x: -6, z: 14.8, radius: 3.8, seconds: 9, label: 'wallName'},
+  gate: {x: 3.6, z: 28.1, radius: 3.0, seconds: 1.4, label: 'gateName'},
+  head: {x: 8.4, z: 43.8, radius: 3.6, seconds: 12, label: 'headName'}
 };
 export const sectorOrder = ['wall', 'gate', 'head'];
-export const batteries = [
-  {x: -22, y: 1.92, z: 31.9}, {x: 38, y: 2.2, z: 18.03}, {x: 28.35, y: 1.29, z: -18}
-];
 export function deckHeight(x,z) {
   if (z < pier.head || z > pier.land) return null;
   const half = (z < pier.throat ? pier.headWidth : pier.width) / 2;
@@ -25,8 +22,10 @@ for (const z of [-23,-17,-12,-6,0,6]) {
 }
 export const gateZ=7.9;
 export const structures=[
+  {x:8.6,z:49,w:8.1,d:4.6,h:3,kind:'casemate'},
+  {x:-14.5,z:10,w:4.2,d:2.5,h:1.8,kind:'wreck'},
   {x:-10.7,z:19.5,w:5.6,d:.85,h:1.45,kind:'wall'},
-  {x:-2.8,z:19.5,w:5.8,d:.85,h:1.1,kind:'wall'},
+  {x:2.9,z:19.5,w:5.8,d:.85,h:1.1,kind:'wall'},
   {x:28.8,z:12.5,w:5.1,d:5.6,h:3.5,kind:'hut'},
   {x:-22,z:35,w:7.3,d:5.5,h:2.35,kind:'casemate'},
   {x:38,z:21,w:6.5,d:4.9,h:2.9,kind:'casemate'},

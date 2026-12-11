@@ -1,56 +1,90 @@
+import {beachSurface} from './terrain.js';
+export {ground,beachSurface} from './terrain.js';
+import {flotsam} from './littoral.js';
+import {posts,soldier,intersectsBox,mixPoint} from './battlefield.js';
 import {crossingSeconds,fleet,passengerEye} from './crossing.js';
-import {sectors,deckHeight,gateZ,pier,structures,batteries} from './harbor-layout.js';
+import {sectors,deckHeight,gateZ,pier,structures} from './harbor-layout.js';
 
 export const boatSeconds = crossingSeconds;
 export const extent = {x:32,back:-29,front:48};
 const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
-export function ground(x,z) {
-  return .035*Math.sin(x*.38)*Math.sin(z*.16)+Math.max(0,z-29)*.037+
-    Math.max(0,z-43)*.032+Math.sin(x*.063)*Math.max(0,z-36)*.022;
-}
-export function beachSurface(x,z) { return ground(x,z)-Math.max(0,-z)*.025; }
 export function walkingSurface(x,z) { return deckHeight(x,z)??beachSurface(x,z); }
 export function createMission() {
   return {
-    phase:'boat',time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
-    nextVolley:8.9,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
-    shake:0,move:0,flashAt:-10,shots:0,quietUntil:[0,0,0],answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
+    phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
+    nextVolley:25,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
+    shake:0,move:0,flashAt:-10,shots:0,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity), projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
   };
 }
-export function objective(s) { return sectors[s.phase]??null; }
+const approach={
+  wall:[{x:1.5,z:1.5,radius:4,label:'surfName'},{x:-11.5,z:8,radius:3.6,label:'wreckName'}],
+  head:[{x:3.8,z:36.4,radius:2.9,label:'riseName'}]
+};
+export function objective(s){return approach[s.phase]?.[s.waypoint]??sectors[s.phase]??null;}
+export function ridgeCount(s){return Math.min(2,s.defeated.slice(12).filter(Number.isFinite).length);}
 export function onObjective(s) {
   const p=objective(s);
-  return !!p && Math.hypot(s.x-p.x,s.z-p.z)<p.radius &&
-    (s.phase!=='head'||Math.abs((s.physicalY??walkingSurface(s.x,s.z))-1.65)<.8);
+  return !!p && Math.hypot(s.x-p.x,s.z-p.z)<p.radius;
 }
 export function hitAngle(source,x,z,yaw) {
   const delta=Math.atan2(source.x-x,source.z-z)-yaw;
   return Math.atan2(Math.sin(delta),Math.cos(delta));
 }
 export const hitLife=1.65;
-function incoming(s,braced,events) {
-  // Each pulse has one world-space origin for the arc, sound and visible flash.
-  const pattern=[1,0,2,0,1,2,1,0,2,1,0];
-  const source=pattern[s.volley%pattern.length];
-  const boat=s.phase==='boat';
-  const gap=boat?4.2:s.phase==='head'?2.5:3.3;
-  s.nextVolley=s.time+gap+.66*Math.sin(s.volley*1.61);
-  s.volley++;
-  if(s.quietUntil[source]>s.time)return;
-  const softened=braced;
-  const amount=boat?5:softened?7:15;
-  s.lastHit=s.time;
-  const drift=Math.sin(s.volley*2.41);
-  s.hits.push({source,at:s.time,amount,x:s.x+(boat?(drift<0?-3.2:3.2):1.7*drift),z:s.z+2.65+1.1*Math.cos(s.volley)});
-  s.health=Math.max(boat?45:0,s.health-amount);
-  s.shake=Math.max(s.shake,softened?.20:.38);
-  events.push('incoming');
-  if(s.health===0){
-    s.recover=2.35;s.regroups++;s.shake=.55;events.push('regroup');
+const solidCover=structures.map(p=>({...p,y:beachSurface(p.x,p.z)+p.h/2}));
+const strandCover=flotsam.filter(p=>p.kind==='Block'||p.kind==='Debris'||p.kind==='Steel').map(p=>({
+  x:p.x,z:p.z,y:beachSurface(p.x,p.z)+p.scale*.56,w:p.scale*1.12,h:p.scale*1.12,d:p.scale*1.12
+}));
+const wire={x:3.6,z:32,w:14,h:1.4,d:.36,y:beachSurface(3.6,32)+.7};
+export function clearPath(s,a,b){
+  if(solidCover.some(p=>intersectsBox(a,b,p)))return false;
+  if(strandCover.some(p=>intersectsBox(a,b,p)))return false;
+  if(!Number.isFinite(s.gateAt)&&intersectsBox(a,b,wire))return false;
+  if(s.physics?.obstructed?.(a,b))return false;
+  for(let i=1;i<12;i++){
+    const p=mixPoint(a,b,i/12);
+    if(p.y<walkingSurface(p.x,p.z)+.035)return false;
   }
+  return true;
+}
+const bodyPoint=s=>({x:s.x,y:(s.physicalY??walkingSurface(s.x,s.z))+1.23,z:s.z});
+export function originOf(a){return {x:a.x+Math.sin(a.yaw)*.42,y:a.y+1.24,z:a.z+Math.cos(a.yaw)*.42};}
+function battle(s,input,events){
+  const target=bodyPoint(s);
+  if(s.time>=s.nextVolley){
+    const turn=s.volley++;
+    s.nextVolley=s.time+(s.phase==='wall'?1.28:1.05)+.42*(1+Math.sin(turn*1.39));
+    for(let j=0;j<posts.length;j++){
+      const id=(turn*7+j)%posts.length,a=soldier(s,id,beachSurface);
+      if(!a.active)continue;
+      const origin=originOf(a);
+      if(Math.hypot(origin.x-s.x,origin.z-s.z)>55||!clearPath(s,origin,target))continue;
+      const miss=turn%3!==1,spread=miss?(turn%2?1:-1)*(1.5+.9*Math.cos(turn)):0;
+      const end={...target,x:target.x+spread,z:target.z+(miss?.65:0)};
+      if(!clearPath(s,origin,end))continue;
+      const duration=.21+Math.hypot(origin.x-end.x,origin.z-end.z)*.008;
+      s.projectiles.push({id,origin,end,at:s.time,duration,processed:false});
+      s.firedAt[id]=s.time;events.push('enemyFire');break;
+    }
+  }
+  for(const p of s.projectiles){
+    if(p.processed)continue;
+    const u=Math.min(1,(s.time-p.at)/p.duration),from=mixPoint(p.origin,p.end,p.progress??0),to=mixPoint(p.origin,p.end,u);
+    p.progress=u;
+    const connects=intersectsBox(from,to,{...target,w:.68,h:1.05,d:.68});
+    if(!connects){p.processed=u>=1;continue;}
+    p.processed=true;
+    if(!clearPath(s,p.origin,target))continue;
+    const amount=input.steady?7:14;
+    s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.19:.34;
+    s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
+    if(s.health===0){s.recover=2.35;s.regroups++;s.projectiles.length=0;events.push('regroup');break;}
+  }
+  while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
 function movePlayer(s,dx,dz,dt) {
   const x=clamp(s.x+dx,-extent.x,extent.x),z=clamp(s.z+dz,extent.back,extent.front);
+  if(!Number.isFinite(s.gateAt)&&Math.abs(x-wire.x)<wire.w/2+.25&&Math.abs(z-wire.z)<.44)return;
   if(s.physics) s.physics.move(s,x-s.x,z-s.z,dt);
   else{
     const here=walkingSurface(s.x,s.z),target=walkingSurface(x,z);
@@ -60,13 +94,13 @@ function movePlayer(s,dx,dz,dt) {
   }
 }
 function capture(s,events) {
-  s.secured++;s.control=0;s.health=Math.min(100,s.health+28);
+  s.waypoint=0;s.secured++;s.control=0;s.health=Math.min(100,s.health+28);
   if(s.phase==='wall'){
     s.wallAt=s.time;s.checkpoint={x:-5.8,z:16};s.phase='gate';events.push('wallTaken');
   }else if(s.phase==='gate'){
-    s.checkpoint={x:20,z:12.3};s.gateAt=s.time;s.phase='head';events.push('gateTaken');
+    s.checkpoint={x:3.6,z:28.1};s.gateAt=s.time;s.phase='head';events.push('gateTaken');
   }else{
-    s.phase='won';s.retreatAt=s.time;s.hits.length=0;s.celebrate=4.3;events.push('colorsUp');
+    s.phase='won';s.retreatAt=s.time;s.hits.length=0;s.projectiles.length=0;s.celebrate=4.3;events.push('colorsUp');
   }
 }
 export function step(s,dt,input) {
@@ -90,8 +124,6 @@ export function step(s,dt,input) {
     }
     return events;
   }
-  if(s.time>=s.nextVolley)incoming(s,input.steady,events);
-  if(s.recover)return events;
   if(s.phase==='boat'){
     const eye=passengerEye(s,false);s.x=eye.x;s.z=eye.z;
     if(s.time>=boatSeconds){
@@ -103,24 +135,39 @@ export function step(s,dt,input) {
   const speed=(input.steady?2.15:3.55)*(water?.74:1);
   s.move=Math.min(1,Math.hypot(input.x,input.z));
   movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt);
-  if(s.phase==='head'&&input.fire&&s.time-s.flashAt>=.39){
+  if(input.fire&&s.time-s.flashAt>=.57){
     s.flashAt=s.time;s.shots++;events.push('returnFire');
-    let target=-1,least=.39;
-    for(let i=0;i<batteries.length;i++){
-      const b=batteries[i],angle=Math.abs(hitAngle(b,s.x,s.z,input.yaw??0));
-      const vertical=Math.atan2(b.y-(s.physicalY??walkingSurface(s.x,s.z))-1.6,Math.hypot(b.x-s.x,b.z-s.z));
-      if(angle<least&&Math.abs(vertical-(input.pitch??0))<.35){target=i;least=angle;}
+    const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
+    let target=-1,nearMiss=-1,nearest=Infinity;
+    for(let i=0;i<posts.length;i++){
+      if(Number.isFinite(s.defeated[i]))continue;
+      const a=soldier(s,i,beachSurface),body={x:a.x,y:a.y+1.05,z:a.z};
+      const d=Math.hypot(body.x-s.x,body.z-s.z);
+      const angle=Math.abs(hitAngle(body,s.x,s.z,input.yaw??0));
+      if(d>=nearest||angle>Math.atan2(1.5,d)+.015)continue;
+      const tilt=Math.atan2(body.y-eye.y,d);
+      if(Math.abs(tilt-(input.pitch??0))>Math.atan2(.85,d)+.01||!clearPath(s,eye,body))continue;
+      if(angle>Math.atan2(.48,d)+.008){nearMiss=i;continue;}
+      target=i;nearest=d;
     }
-    if(target>=0){
-      if(s.quietUntil[target]<=s.time)s.answerAt=s.time;
-      s.quietUntil[target]=s.time+4.5;
-    }
+    if(target>=0){s.defeated[target]=s.time;s.answerAt=s.time;}
+    else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+1.9;
+  }
+  battle(s,input,events);
+  if(s.recover)return events;
+  if(s.phase==='gate'&&Number.isFinite(s.breachAt)){
+    if(s.time>=s.breachAt)capture(s,events);
+    return events;
   }
   if(s.time-s.lastHit>.9)s.health=Math.min(100,s.health+dt*(input.steady?7.2:3.25));
   const current=objective(s);
+  if(current&&onObjective(s)&&!current.seconds){
+    s.waypoint++;events.push('waypoint');return events;
+  }
+  if(s.phase==='head'&&ridgeCount(s)<2)return events;
   if(onObjective(s)&&(s.phase!=='gate'||input.act)){
     s.control=Math.min(1,s.control+dt/current.seconds);
-    if(s.control>=1)capture(s,events);
+    if(s.control>=1){if(s.phase==='gate'){s.breachAt=s.time+5;events.push('countdown');}else capture(s,events);}
   }
   return events;
 }

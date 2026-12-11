@@ -4,6 +4,7 @@ import {fleet,boatPose,passengers,passengerPose,passengerFoot,deckPoint,collapse
 
 import {beachSurface} from './mission.js';
 import {createInfantry} from './infantry.js';
+import {posts} from './battlefield.js';
 import {squadAdvance,defenders} from './garrison.js';
 
 const box=new T.BoxGeometry(1,1,1);
@@ -70,17 +71,17 @@ function hullModel(){
   bolt.dispose();return model;
 }
 
-function crowd(texture,id){
+function crowd(texture,id,count=passengers.length){
   const geo=new T.PlaneGeometry(1,1);geo.translate(0,.5,0);
-  const uvRect=new T.InstancedBufferAttribute(new Float32Array(passengers.length*4),4);
+  const uvRect=new T.InstancedBufferAttribute(new Float32Array(count*4),4);
   geo.setAttribute('portrait',uvRect);
   const m=new T.MeshLambertMaterial({map:texture,alphaTest:.42,side:T.DoubleSide,color:0xcac8bc,emissive:0xffffff,emissiveIntensity:.36,emissiveMap:texture});
   m.onBeforeCompile=s=>{
     s.vertexShader='attribute vec4 portrait;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=portrait.xy+vMapUv*portrait.zw;\nvEmissiveMapUv=vMapUv;');
   };
-  const mesh=new T.InstancedMesh(geo,m,passengers.length);
+  const mesh=new T.InstancedMesh(geo,m,count);
   const tint=new T.Color();
-  for(let i=0;i<passengers.length;i++){
+  for(let i=0;i<count;i++){
     const shade=.83+.16*(.5+.5*Math.sin(i*3.28+id));
     mesh.setColorAt(i,tint.setRGB(shade,shade*(.97+.03*(i%2)),shade*.97));
   }
@@ -110,8 +111,9 @@ export function createLaunches(scene,ready){
     const spray=Array.from({length:10},()=>{const s=new T.Sprite(mistMat);root.add(s);return s;});
     return {root,timber,crew,ramp:root.getObjectByName('ramp'),spray};
   });
-  const smoke=Array.from({length:16},()=>{const s=new T.Sprite(smokeMat);scene.add(s);return s;});
+  const smoke=Array.from({length:5},()=>{const s=new T.Sprite(smokeMat);scene.add(s);return s;});
   const spray=Array.from({length:6},()=>{const s=new T.Sprite(mistMat);scene.add(s);return s;});
+  const silhouettes=crowd(atlas,7,posts.length);silhouettes.material.color.set(0x899592);scene.add(silhouettes);
   const o=new T.Object3D();
   function update(camera,state){
     const time=state.time;infantry.begin(camera);
@@ -132,7 +134,7 @@ export function createLaunches(scene,ready){
           const turn=seat.turn+glance*(.8+.2*Math.sin(time*.63+i))*(1-ease((time-14)/5));
           infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,p.roll*(1-local.off)+local.fall*1.18,
             p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.10),time*6.3+i,
-            march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17);
+            march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17,false,march?.firing??0);
           continue;
         }
         const angle=Math.atan2(camera.position.x-root.position.x+local.x,camera.position.z-root.position.z-local.z)+p.yaw;
@@ -149,14 +151,23 @@ export function createLaunches(scene,ready){
         s.scale.set(1.65+u*1.8,.44+Math.sin(u*Math.PI)*.49,1);
       });
     });
+    silhouettes.visible=!infantry.ready;silhouettes.count=0;
     defenders(state).forEach((a,i)=>{
-      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,0,.13,1.67,time*6+i,0,.49,.15*Math.sin(time+i),170+i,true);
+      if(silhouettes.visible&&a.visible){
+        const n=silhouettes.count++,angle=Math.atan2(camera.position.x+a.x,camera.position.z-a.z);
+        const frame=(Math.round((angle+a.yaw)*8/Math.PI)+32)%16;
+        silhouettes.geometry.attributes.portrait.setXYZW(n,frame%4*.25,(3-Math.floor(frame/4))*.25,.25,.25);
+        o.position.set(-a.x,a.y,a.z);o.rotation.set(0,angle,a.fall*1.35,'YXZ');
+        o.scale.set(.84,1.67,1);o.updateMatrix();silhouettes.setMatrixAt(n,o.matrix);
+      }
+      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*1.43,.08-.12*a.firing,1.67,time*7+i,a.pace,a.brace,.12*Math.sin(time+i),170+i,true,a.firing);
     });
+    if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();
     smoke.forEach((s,i)=>{
       const u=(time*.068+(i%4)*.25)%1,lane=Math.floor(i/4);
-      s.position.set(-36+lane*26+u*4.7,2.2+u*7,26+Math.sin(lane*8)*8);
-      s.scale.set(2.2+u*7,3.6+u*5,1);
+      s.position.set(14.5-u*2.4,1.45+u*4.4,10+.32*Math.sin(time*.4+i));
+      s.scale.set(1.2+u*2.5,2.1+u*2.8,1);
     });
     spray.forEach((s,i)=>{
       const start=8.35+(i%3)*.19+(i>=3?3:0);
