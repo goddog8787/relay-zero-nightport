@@ -1,5 +1,6 @@
 // Run with Node 22+ from the static build directory: node tests/mission.mjs
 import assert from 'node:assert/strict';
+import {squadAdvance} from '../garrison.js';
 import {createMission,step,hitAngle,clearPath} from '../mission.js';
 
 const input={x:0,z:0,steady:false,fire:false,act:false};
@@ -63,3 +64,16 @@ assert.ok(cache.health>61&&cache.flareCharge&&cache.ammo===8);
 assert.ok(step(cache,1/60,{...input,flare:true}).includes('lightUp'));
 assert.equal(step(cache,1/60,{...input,flare:true}).includes('lightUp'),false);
 console.log('Jump, ammunition, aiming, firefight progression and single-use flare passed.');
+
+const shoreParty=Object.assign(onBeach(),{time:52,x:-6,z:14.8});
+const positions=[];
+for(let hull=0;hull<3;hull++)for(let seat=0;seat<12;seat+=2){
+  const ally=squadAdvance(shoreParty,hull,seat,{x:0,z:0});
+  assert.ok(Math.abs(ally.x-shoreParty.x)>=2.6,'The landing party leaves the rally lane clear');
+  for(const p of positions)assert.ok(Math.hypot(p.x-ally.x,p.z-ally.z)>.9);
+  positions.push(ally);
+}
+const first=positions[0];
+shoreParty.x=first.x;shoreParty.z=first.z;
+const beside=squadAdvance(shoreParty,0,0,{x:0,z:0});
+assert.ok(Math.hypot(beside.x-shoreParty.x,beside.z-shoreParty.z)>1.14,'Crossing an ally should keep the camera clear');

@@ -341,7 +341,11 @@ function marker(){
     const troops=defenders(state);
     const alive=(shoreFight?troops.slice(0,12):troops.slice(12)).filter(a=>a.active);
     let least=Infinity;
-    for(const a of alive){const distance=Math.hypot(a.x-state.x,a.z-state.z);if(distance<least){least=distance;p={...a,label:shoreFight?'beachGuard':'ridgeGuard'};guard=true;}}
+    for(const a of alive){
+      const distance=Math.hypot(a.x-state.x,a.z-state.z);
+      if(distance>=least||!clearPath(state,camera,{x:a.x,y:a.y+1.05,z:a.z}))continue;
+      least=distance;p={...a,label:shoreFight?'beachGuard':'ridgeGuard'};guard=true;
+    }
   }
   if(!p){ui.marker.hidden=true;return;}
   const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight,bearing=hitAngle(p,state.x,state.z,camera.yaw);
@@ -379,7 +383,7 @@ function damageHud(){
   for(let i=0;i<nodes.length;i++){
     const hit=hits[hits.length-1-i],arc=nodes[i];
     if(!hit){arc.style.opacity=0;continue;}
-    const angle=hitAngle(hit.origin,state.x,state.z,camera.yaw);
+    const angle=hitAngle(hit.origin,hit.x,hit.z,camera.yaw);
     const fade=clamp((hitLife-state.time+hit.at)/.79,0,1);
     arc.style.transform='rotate('+angle+'rad)';
     arc.style.opacity=String(fade*(i===0?1:.58));
