@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {setDressing} from './tripo-models.js';
 import {fleet,boatPose} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
@@ -158,12 +159,18 @@ export function buildCoast(scene,ready){
   makeFragments(scene,sand);
   makeShips(scene);
   makeBluff(scene,cliff);
-  const shadows=makeShoreObjects(scene);
+  const dressing=setDressing(scene);
+  const {shadowMap,beams}=makeShoreObjects(scene);
+  const obstacleSlots=(kind,width,height,depth)=>flotsam.filter(p=>p.kind===kind).map(p=>({
+    x:p.x,z:p.z,width:width*p.scale,height:height*p.scale,depth:depth*p.scale,yaw:p.yaw
+  }));
+  dressing.place('steel',obstacleSlots('iron',2.1,1.62,1.42),beams);
   let alive=true;
   new GLTFLoader().load(new URL('./assets/strand-props.glb',import.meta.url).href,gltf=>{
     for(const model of gltf.scene.children){
       if(alive){
-        instanceProps(scene,model.geometry,model.material,flotsam.filter(p=>p.kind===model.name),2.12);
+        const proxy=instanceProps(scene,model.geometry,model.material,flotsam.filter(p=>p.kind===model.name),2.12);
+        if(model.name==='Block')dressing.place('teeth',obstacleSlots('Block',1.25,1.32,1.28),proxy);
       }else{model.geometry.dispose();model.material.dispose();}
     }
     if(alive)ready();
@@ -173,7 +180,7 @@ export function buildCoast(scene,ready){
       const p=boatPose(craft,state.time,state);
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
     }},
-    dispose(){alive=false;for(const t of [cloud,sand,noise,cliff,lace,shadows])t.dispose();}};
+    dispose(){alive=false;dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
 }
 
 function makeBluff(scene,map){
@@ -229,7 +236,7 @@ function makeShoreObjects(scene){
     o.position.set(-p.x-.32,beachSurface(p.x,p.z)+.018,p.z+.39);o.rotation.y=.54;
     o.scale.setScalar(p.scale);o.updateMatrix();contacts.setMatrixAt(i,o.matrix);
   });
-  scene.add(contacts);return tex;
+  scene.add(contacts);return {shadowMap:tex,beams};
 }
 
 function makeFragments(scene,texture){

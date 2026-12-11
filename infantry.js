@@ -1,27 +1,22 @@
 import * as T from './vendor/three.module.min.js';
-import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
+import {loadModel,discard} from './tripo-models.js';
 
 const deformation=`
 attribute float firingPose;
-attribute vec2 jointMotion;
+
 attribute vec4 movement;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
-  float joint=jointMotion.x;
-  float side=(joint==1.0 || joint==4.0)?1.0:-1.0;
-  float stepAngle=sin(movement.x)*movement.y*side;
-  float pivot=joint<2.5?.50:.805;
-  if(joint>.5){
-    float theta=stepAngle*(joint<2.5?.74:-.51);
-    if(joint>2.5)theta-=.68*firingPose;
-    if(joint<2.5){
-      float blend=1.-smoothstep(.18,.29,position.y);
-      vec2 shin=normalOnly?vec2(0.):vec2(.265,0.);
-      v.yz=shin+bend(-max(0.,-stepAngle)*blend*.84)*(v.yz-shin);
-    }
-    vec2 hinge=normalOnly?vec2(0.):vec2(pivot,0.);
-    v.yz=hinge+bend(theta)*(v.yz-hinge);
-  }
+  float leg=1.-smoothstep(.36,.54,position.y);
+  float arm=smoothstep(.09,.18,abs(position.x))*smoothstep(.40,.58,position.y)*(1.-smoothstep(.74,.84,position.y));
+  float side=mix(-1.,1.,smoothstep(-.035,.035,position.x));
+  float stride=sin(movement.x)*movement.y*side;
+  vec2 knee=normalOnly?vec2(0.):vec2(.24,0.);
+  v.yz=knee+bend(-max(0.,-stride)*leg*(1.-smoothstep(.16,.30,position.y))*.72)*(v.yz-knee);
+  vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
+  v.yz=hip+bend(stride*leg*.69)*(v.yz-hip);
+  vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
+  v.yz=shoulder+bend(arm*(-stride*.43-.38*firingPose))*(v.yz-shoulder);
   float top=smoothstep(.47,.71,position.y);
   vec2 waist=normalOnly?vec2(0.):vec2(.49,0.);
   v.yz=waist+bend(.38*movement.z*top)*(v.yz-waist);
@@ -41,33 +36,38 @@ function animateShader(material){
 export function createInfantry(scene,ready) {
   const max=160,pose=new T.Object3D(),color=new T.Color();
   const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3.2);
-  let closed=false,quality='auto',map=null,readyForFrames=false;
-  const material=animateShader(new T.MeshStandardMaterial({roughness:.91,metalness:.016}));
+  let closed=false,quality='auto',readyForFrames=false;
   const depth=animateShader(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}));
-  mats.push(material,depth);
-  const texture=new T.TextureLoader().load(new URL('./assets/fatigues.webp',import.meta.url).href,tex=>{
-    if(closed)return;
-    map=tex;map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.needsUpdate=true;
-    material.map=map;material.needsUpdate=true;
-    if(batches.length===2){readyForFrames=true;ready();}
-  });
-  new GLTFLoader().load(new URL('./assets/landing-infantry.glb',import.meta.url).href,doc=>{
-    const parts=['Close','Distant'].map(key=>doc.scene.getObjectByName(key));
-    for(const part of parts){
-      const g=part.geometry;
-      part.material.dispose();
-      if(closed){g.dispose();continue;}
-      g.setAttribute('firingPose',new T.InstancedBufferAttribute(new Float32Array(max),1).setUsage(T.DynamicDrawUsage));
-      g.setAttribute('jointMotion',g.getAttribute('uv1'));
-      g.setAttribute('movement',new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage));
-      const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.name='Infantry '+part.name;mesh.frustumCulled=false;
-      mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;
-      scene.add(mesh);batches.push(mesh);
-    }
-    if(!closed&&map&&batches.length===2){readyForFrames=true;ready();}
-  });
+  mats.push(depth);
+  const factions={},grip=new T.Object3D(),propMatrix=new T.Matrix4();
+  const furniture=new T.BoxGeometry(.037,.056,.34);furniture.translate(0,0,.014);
+  const tube=new T.CylinderGeometry(.014,.018,.35,8);tube.rotateX(Math.PI/2);tube.translate(0,.018,.27);
+  const equipment=[new T.InstancedMesh(furniture,new T.MeshStandardMaterial({color:0x644734,roughness:.79}),max),
+    new T.InstancedMesh(tube,new T.MeshStandardMaterial({color:0x414647,roughness:.54,metalness:.42}),max)];
+  for(const m of equipment){m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);}
+  for(const key of ['ally','guard']){
+    loadModel(key).then(model=>{
+      if(closed){discard(model);return;}
+      const pair=['Close','Distant'].map(name=>{
+        const part=model.getObjectByName(name),g=part.geometry;
+        const material=animateShader(part.material);mats.push(material);
+        for(const [attr,n] of [['firingPose',1],['movement',4]]){
+          g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
+        }
+        const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name=key+' '+name;mesh.frustumCulled=false;
+        mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;
+        scene.add(mesh);batches.push(mesh);return mesh;
+      });
+      const skin=pair[0].material;
+      new T.TextureLoader().load(new URL('./assets/tripo/'+key+'-normal.webp',import.meta.url).href,tex=>{
+        if(closed){tex.dispose();return;}
+        tex.flipY=false;skin.normalMap=tex;skin.normalScale.set(.48,-.48);skin.needsUpdate=true;
+      });
+      factions[key]=pair;readyForFrames=Boolean(factions.guard&&factions.ally);
+      if(readyForFrames)ready();
+    }).catch(err=>console.warn('Infantry unavailable:',key,err.message));
+  }
   return {
     get ready(){return readyForFrames;},
     setQuality(q){quality=q;},
@@ -75,6 +75,7 @@ export function createInfantry(scene,ready) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       for(const m of batches)m.count=0;
+      for(const m of equipment)m.count=0;
     },
     add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0){
       if(!readyForFrames)return;
@@ -82,24 +83,30 @@ export function createInfantry(scene,ready) {
       bounds.center.set(-x,y+height*.55,z);
       if(distance>64&&!frustum.intersectsSphere(bounds))return;
       const limit=quality==='high'?24:quality==='fast'?7.5:14;
-      const m=batches[distance<limit*limit?0:1],i=m.count++;
+      const m=factions[german?'guard':'ally'][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const width=.96+.07*Math.sin(seed*40);
       pose.scale.set(height*width,height,height);pose.updateMatrix();
       m.setMatrixAt(i,pose.matrix);
+      grip.position.set(german?.12:.028,(german?.51:.69)-brace*.037+firing*.026,.135+.02*Math.sin(phase)*pace);
+      grip.rotation.set((german?.57:.10)-firing*.25,german?-.24:.015,0);
+      grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
+      for(const prop of equipment)prop.setMatrixAt(prop.count++,propMatrix);
       const value=.84+.18*(.5+.5*Math.cos(seed*3.4));
-      if(german)color.setRGB(value*.65,value*.77,value*.84);
+      if(german)color.setRGB(value*.95,value*.98,value);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
       m.setColorAt(i,color);
       m.geometry.attributes.firingPose.setX(i,firing);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },
-    end(){for(const m of batches){
+    end(){for(const m of equipment)m.instanceMatrix.needsUpdate=true;
+      for(const m of batches){
       m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},
     dispose(){
-      closed=true;texture.dispose();mats.forEach(m=>m.dispose());
+      closed=true;for(const m of new Set(mats)){m.map?.dispose();m.normalMap?.dispose();m.dispose();}
+      for(const m of equipment){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}
       for(const m of batches){scene.remove(m);m.geometry.dispose();m.dispose();}
     }
   };

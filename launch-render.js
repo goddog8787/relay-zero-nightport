@@ -4,6 +4,7 @@ import {fleet,boatPose,passengers,passengerPose,passengerFoot,deckPoint,collapse
 
 import {beachSurface} from './mission.js';
 import {createInfantry} from './infantry.js';
+import {loadModel,discard} from './tripo-models.js';
 import {posts} from './battlefield.js';
 import {squadAdvance,defenders} from './garrison.js';
 
@@ -111,6 +112,23 @@ export function createLaunches(scene,ready){
     const spray=Array.from({length:10},()=>{const s=new T.Sprite(mistMat);root.add(s);return s;});
     return {root,timber,crew,ramp:root.getObjectByName('ramp'),spray};
   });
+  let closed=false;
+  loadModel('craft').then(model=>{
+    if(closed){discard(model);return;}
+    const shell=model.getObjectByName('Close'),g=shell.geometry,raw=g.attributes.position;
+    const xyz=new Float32Array(raw.count*3);
+    for(let i=0;i<raw.count;i++){
+      const z=raw.getZ(i);
+      xyz[i*3]=raw.getX(i)*8.65;xyz[i*3+1]=raw.getY(i)*6.15-.80;
+      xyz[i*3+2]=-1.12+z*(z<0?9.3:16.1);
+    }
+    g.setAttribute('position',new T.BufferAttribute(xyz,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+    boats.forEach(b=>{
+      for(const child of b.timber.children)child.visible=child===b.ramp;
+      const mesh=new T.Mesh(g,shell.material);mesh.name='Tripo LCVP';mesh.castShadow=mesh.receiveShadow=true;
+      b.timber.add(mesh);
+    });
+  }).catch(err=>console.warn('Landing craft unavailable:',err.message));
   const smoke=Array.from({length:5},()=>{const s=new T.Sprite(smokeMat);scene.add(s);return s;});
   const spray=Array.from({length:6},()=>{const s=new T.Sprite(mistMat);scene.add(s);return s;});
   const silhouettes=crowd(atlas,7,posts.length);silhouettes.material.color.set(0x899592);scene.add(silhouettes);
@@ -178,5 +196,5 @@ export function createLaunches(scene,ready){
       s.scale.set(.42+age*.64,1.6*Math.sin(age*Math.PI)+.12,1);
     });
   }
-  return {update,setQuality:q=>infantry.setQuality(q),boatSlot:{group:boats[0].root,proxy:boats[0].timber,size:[4.2,1.86,8.3]},dispose(){infantry.dispose();atlas.dispose();mistMat.dispose();smokeMat.dispose();cloud.dispose();}};
+  return {update,setQuality:q=>infantry.setQuality(q),boatSlot:{group:boats[0].root,proxy:boats[0].timber,size:[4.2,1.86,8.3]},dispose(){closed=true;infantry.dispose();atlas.dispose();mistMat.dispose();smokeMat.dispose();cloud.dispose();}};
 }

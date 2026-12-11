@@ -30,14 +30,14 @@ export function passengerEye(state,reduced){
   const p=boatPose(fleet[0],state.time,state);
   const exit=ease((state.time-20.2)/2.8);
   const stable=reduced?{...p,y:.12,pitch:0,roll:0}:p;
-  const a=deckPoint(stable,.98*(1-exit),1.73+.10*exit,-2.33+exit*7.9);
+  const a=deckPoint(stable,.98*(1-exit),1.73+.10*exit,-.35+exit*5.92);
   return {...a,roll:reduced?0:p.roll*.60*(1-exit),pitch:reduced?0:-p.pitch*.55*(1-exit)};
 }
 export const passengers=[];
 for(let row=0;row<6;row++)for(let col=0;col<3;col++){
   if(row===1&&col===2)continue;
   const i=row*3+col,n=Math.sin(i*27.9);
-  passengers.push({x:(col-1)*1.02+n*.14,z:-3.56+row*1.32+Math.sin(i*18.2)*.15,
+  passengers.push({x:(col-1)*1.02+n*.14,z:-1.24+row*.95+Math.sin(i*18.2)*.15,
     height:1.60+.17*(.5+.5*n),turn:Math.sin(i*4.1)*.36,seed:i});
 }
 export function collapseTime(id,index){

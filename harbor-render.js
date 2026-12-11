@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
+import {setDressing} from './tripo-models.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {pier,gateZ,structures,mooringPosts,deckHeight} from './harbor-layout.js';
+import {pier,gateZ,structures,sandbagRows,mooringPosts,deckHeight} from './harbor-layout.js';
 import {beachSurface} from './mission.js';
 import {ease} from './crossing.js';
 
@@ -46,7 +47,10 @@ export function createHarbor(scene) {
   };
   mats.plank.normalMap=grain;mats.plank.normalScale.set(.68,.68);
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,28),ball=new T.SphereGeometry(1,24,14);
-  const parts=new Map(),o=new T.Object3D(),Y=new T.Vector3(0,1,0);
+  const dressing=setDressing(scene),tankProxy=new T.Group(),bagProxy=new T.Group();
+  scene.add(tankProxy,bagProxy);
+  const staticParts=new Map(),tankParts=new Map(),bagParts=new Map();let parts=staticParts;
+  const o=new T.Object3D(),Y=new T.Vector3(0,1,0);
   function put(proto,mat,at,scale,rot=[0,0,0],align=null){
     const g=proto.index?proto.toNonIndexed():proto.clone();
     if(mat===mats.plank){
@@ -105,7 +109,9 @@ export function createHarbor(scene) {
   }
   for(const a of structures){
     const y=beachSurface(a.x,a.z);
+    if(['car','mortar','sandbags'].includes(a.kind))continue;
     if(a.kind==='wreck'){
+      parts=tankParts;
       block(mats.dark,a.x,y+.53,a.z,a.w,1.02,a.d);
       for(const side of [-1,1])for(let j=0;j<5;j++){
         put(ball,mats.iron,coord(a.x+(j-2)*.76,y+.48,a.z+side*1.12),[.43,.44,.21]);
@@ -113,7 +119,7 @@ export function createHarbor(scene) {
       block(mats.iron,a.x,y+1.09,a.z,3.86,.70,2.1,0,.045,.05);
       put(ball,mats.rust,coord(a.x+.26,y+1.55,a.z),[1.01,.49,.77]);
       beam(mats.iron,[a.x+.55,y+1.65,a.z],[a.x+2.25,y+1.51,a.z-.47],.115);
-      continue;
+      parts=staticParts;continue;
     }
     if(a.kind==='casemate'){
       const front=a.z-a.d*.5,top=y+a.h;
@@ -159,7 +165,10 @@ export function createHarbor(scene) {
     }
   }
   // Earth-stained courses and uneven shoulders break up the outline of the ridge.
-  for(const [cx,cz,rows] of [[5.1,47.1,5],[12.3,47.45,5],[-8.2,19.2,5],[-14.2,10.9,4],[.1,34.5,4],[7.3,36.7,3]]){
+  parts=bagParts;
+  const bagSlots=[];
+  for(const [cx,cz,rows] of sandbagRows){
+    bagSlots.push({x:cx,z:cz,width:.95,height:.82,depth:rows*.76,yaw:Math.PI/2});
     for(let k=0;k<rows*2-1;k++){
       const upper=k>=rows,j=upper?k-rows:k;
       const x=cx+(j-(rows-1)*.5+(upper?.48:0))*.68,z=cz+.30*Math.sin(j*.78);
@@ -167,6 +176,7 @@ export function createHarbor(scene) {
       put(ball,mats.canvas,coord(x,y,z),[.45,.177,.29],[.02,j*.13,.06*Math.sin(k)]);
     }
   }
+  parts=staticParts;
   // A lattice cargo derrick gives the pier a distinct silhouette from the water.
   const craneX=26.9,craneZ=-15.5;
   block(mats.stone,craneX,.6,craneZ,3.7,3,4.5);
@@ -230,9 +240,9 @@ export function createHarbor(scene) {
     for(let l=0;l<4;l++){const ring=new T.TorusGeometry(r-l*.08,.048,8,48);
       put(ring,mats.rope,coord(x,y+.065+l*.035,z),[1,1,1],[Math.PI*.5,0,0]);rollers.push(ring);}
   }
-  for(const [mat,geos] of parts){
+  for(const [batch,parent] of [[staticParts,scene],[tankParts,tankProxy],[bagParts,bagProxy]])for(const [mat,geos] of batch){
     const geom=mergeGeometries(geos);geos.forEach(g=>g.dispose());
-    const m=new T.Mesh(geom,mat);m.castShadow=m.receiveShadow=true;scene.add(m);
+    const m=new T.Mesh(geom,mat);m.castShadow=m.receiveShadow=true;parent.add(m);
   }
   rollers.forEach(g=>g.dispose());round.dispose();ball.dispose();
   const wire=new T.Group();scene.add(wire);
@@ -244,6 +254,15 @@ export function createHarbor(scene) {
     });
     const g=new T.BufferGeometry().setFromPoints(pts);
     wire.add(new T.Line(g,new T.LineBasicMaterial({color:0x464439})));
+  }
+  const wireProxy=new T.Group();wireProxy.add(...wire.children.slice());wire.add(wireProxy);
+  const wireSlots=Array.from({length:5},(_,i)=>({x:3.6+(i-2)*2.79,z:32,width:2.88,height:1.28,depth:.73}));
+  dressing.place('wire',wireSlots,wireProxy,wire);
+  dressing.place('bags',bagSlots,bagProxy);
+  for(const p of structures){
+    const key={wreck:'tank',car:'car',mortar:'mortar'}[p.kind];if(!key)continue;
+    const turn=key!=='mortar';
+    dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
   const bursts=Array.from({length:3},()=>{
     const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:'#ffddb1'}));m.visible=false;scene.add(m);return m;
@@ -312,5 +331,5 @@ export function createHarbor(scene) {
       from.lerp(to,u).toArray(lines,i*6+3);
     });
     trace.attributes.position.needsUpdate=true;
-  },dispose(){dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();}};
+  },dispose(){dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();}};
 }

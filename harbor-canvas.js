@@ -38,7 +38,7 @@ export function appendHarbor(camera,state,w,h,draw,box){
   }
   for(const s of structures){
     const y=beachSurface(s.x,s.z);box(s.x,y+s.h*.5,s.z,s.w,s.h,s.d,s.kind==='hut'?'#586865':'#797c70');
-    if(s.kind!=='wall'){
+    if(['casemate','hut','caisson'].includes(s.kind)){
       box(s.x,y+s.h+.13,s.z,s.w+.44,.28,s.d+.37,'#666b62');
       box(s.x,y+s.h*.75,s.z-s.d/2-.04,s.w*.71,.41,.13,'#303733');
     }

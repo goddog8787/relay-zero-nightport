@@ -1,9 +1,14 @@
 # First Light · Neptune Vanguard
 
-The coastal FBX supplied by the artist contained a scene on a rectangular base. Three details with original UVs and PBR maps are in `assets/strand-props.glb`. The renderer instances them along the coast. Sand, bluffs, clouds and breaking-wave textures draw on the supplied references.
+The ten Tripo models supplied by the artist are used in the playable WebGL campaign. Each GLB contains quantized geometry and a base-color WebP. The two soldier normal maps load separately.
 
-Seven wooden landing craft ride the animated water surface. Rapier applies buoyancy at four points on each hull. The same pier layout defines the visible deck, its ramp, the lift gate, mooring posts and collision geometry.
+| Model | Use |
+| --- | --- |
+| U.S. soldier and German soldier | Separate uniforms, procedural running and firing poses. The near meshes use 11,500 and 10,800 triangles, and both distance meshes use 2,000. |
+| Higgins LCVP | Seven boats share the hull. The bow opening fits an animated ramp. Rapier controls boat motion. |
+| M4 Sherman and Kübelwagen | Wreck on the beach and damaged vehicle farther inland. |
+| M2 mortar | Scenery near the inland casemate. |
+| Concertina wire | Five sections lower when the engineer event opens the passage. |
+| Curved sandbags, dragon’s teeth and Czech hedgehogs | Repeated shore and ridge obstacles. |
 
-The infantry are original three-dimensional meshes. The close model has 15,536 triangles and the distance model has 3,496. Their fabric, kit, skin and helmet textures were baked from our earlier crew artwork. The browser shares geometry across figures and animates them individually. The Graphics setting changes the switching distance between the two meshes. The compatibility renderer uses directional character images.
-
-The original optional single-file GLB overrides for the player’s boat and the two dockside supplies remain available through `tripo-omaha.json`.
+The original coastal FBX also provides details in assets/strand-props.glb. The Canvas compatibility renderer uses directional portraits and lightweight scenery.
