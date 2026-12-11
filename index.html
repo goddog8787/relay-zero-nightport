@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
 <link rel="preload" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=tripo3">
+<link rel="stylesheet" href="./omaha.css?v=assault4">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -26,12 +26,14 @@
     <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
     <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">NEPTUNE VANGUARD</b></div>
+    <span id="ammo" hidden></span>
     <div id="focus" aria-hidden="true"></div>
     <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
     <div id="spoken" aria-live="polite"></div>
     <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
     <div class="stress"><span data-t="condition">CONDITION</span><div><i id="nerve"></i></div></div>
-    <div id="sectorStatus"><strong id="count">0 / 3</strong><span data-t="sectors">SECTORS</span></div>
+    <div id="sectorStatus"><strong id="count">0 / 3</strong><span id="counterLabel"></span></div>
+    <div id="flareMarks" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
     <div id="hitCompass" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="hitCaption" hidden></div>
     <div id="danger" aria-hidden="true"></div>
@@ -41,6 +43,9 @@
         <div id="stick" class="touch-control stick" data-t-aria="move" aria-label="Move"><i></i></div>
         <button id="assist" class="touch-control assist" type="button" data-t="actButton">Use</button>
         <button id="fire" class="touch-control fire" type="button" data-t="fire" hidden>Fire</button>
+        <button id="aim" class="touch-control" type="button" data-t="aim" aria-pressed="false" hidden>Aim</button>
+        <button id="jump" class="touch-control" type="button" data-t="jump" hidden>Jump</button>
+        <button id="reload" class="touch-control" type="button" data-t="reload" hidden>Reload</button>
         <button id="steady" class="touch-control steady" type="button" data-t="steady">Steady</button>
       </div>
     </div>
@@ -59,14 +64,27 @@
       <label for="sensitivity" data-t="sensitivity">Look sensitivity</label><input id="sensitivity" type="range" min="35" max="225" step="5" value="100">
       <label for="gyro" data-t="gyro">Gyroscope</label><select id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
       <label for="padding" data-t="padding">Extra joystick range</label><input id="padding" type="range" min="0" max="64" step="2" value="18">
+      <label for="stickSize" data-t="stickSize">Joystick diameter</label><input id="stickSize" type="range" min="88" max="145" value="106">
+      <label for="stickInset" data-t="stickInset">Joystick horizontal offset</label><input id="stickInset" type="range" min="0" max="16" value="7">
+      <label for="night" data-t="night">Moonlit lighting</label><input id="night" type="checkbox">
       <label for="motion" data-t="motion">Reduce camera shake</label><input id="motion" type="checkbox">
     </div>
+    <button id="customize" class="outline" type="button" data-t="customize">Customize touch controls</button>
     <p id="gyroStatus" role="status"></p><button class="accent" data-close type="button" data-t="done">Done</button>
+  </dialog>
+  <dialog id="layoutEditor" aria-label="Customize touch controls" data-t-aria="customize">
+    <div class="editor-tools">
+      <label for="buttonScale" id="scaleLabel" data-t="buttonSize">Button size</label>
+      <input id="buttonScale" type="range" min="75" max="150" step="5" value="100">
+      <button id="resetLayout" class="outline" type="button" data-t="layoutReset">Reset layout</button>
+      <button class="accent" type="button" data-close data-t="done">Done</button>
+    </div>
+    <p class="editor-hint" data-t="dragHint">Drag a button to move it. Select it to adjust its size.</p>
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd></dl>
-    <p data-t="controlHelp">Follow the marker inland. At the wire, hold Use or E to call the engineers. On the ridge, drive back two defenders and hold the flag. Move with the left stick and drag on Fire to turn while firing. A red arc marks a confirmed hit.</p>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd></dl>
+    <p data-t="controlHelp">Collect supplies by the Sherman and drive back two beach guards. Signal the engineers, defeat two ridge guards and reach the flag. On touchscreens, tap Aim to toggle and drag on Fire to look.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="paused" aria-labelledby="pauseTitle">
@@ -88,41 +106,42 @@
     <p class="eyebrow" data-t="endTag">ALLIED VICTORY</p>
     <h2 id="resultTitle" data-t="ending">The ridge is ours.</h2>
     <p id="endingText"></p>
-    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b>3 / 3</b><span data-t="sectors">SECTORS</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
+    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b id="resultShots"></b><span data-t="shotsFired">SHOTS FIRED</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
     <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
   </dialog>
 </main>
 <script type="importmap">
 {
   "imports": {
-    "./beach-fallback.js": "./beach-fallback.js?v=tripo3",
-    "./beach-props.js": "./beach-props.js?v=tripo3",
-    "./tripo-models.js": "./tripo-models.js?v=tripo3",
-    "./terrain.js": "./terrain.js?v=tripo3",
-    "./battlefield.js": "./battlefield.js?v=tripo3",
-    "./beach.js": "./beach.js?v=tripo3",
-    "./campaign.js": "./campaign.js?v=tripo3",
-    "./carried-prop.js": "./carried-prop.js?v=tripo3",
-    "./crossing-audio.js": "./crossing-audio.js?v=tripo3",
-    "./crossing.js": "./crossing.js?v=tripo3",
-    "./flotation.js": "./flotation.js?v=tripo3",
-    "./garrison.js": "./garrison.js?v=tripo3",
-    "./gyro.js": "./gyro.js?v=tripo3",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=tripo3",
-    "./harbor-layout.js": "./harbor-layout.js?v=tripo3",
-    "./harbor-render.js": "./harbor-render.js?v=tripo3",
-    "./infantry.js": "./infantry.js?v=tripo3",
-    "./launch-canvas.js": "./launch-canvas.js?v=tripo3",
-    "./launch-render.js": "./launch-render.js?v=tripo3",
-    "./littoral.js": "./littoral.js?v=tripo3",
-    "./mission.js": "./mission.js?v=tripo3",
-    "./omaha-text.js": "./omaha-text.js?v=tripo3",
-    "./physics.js": "./physics.js?v=tripo3",
-    "./strand-canvas.js": "./strand-canvas.js?v=tripo3",
-    "./strand-render.js": "./strand-render.js?v=tripo3"
+    "./touch-layout.js": "./touch-layout.js?v=assault4",
+    "./beach-fallback.js": "./beach-fallback.js?v=assault4",
+    "./beach-props.js": "./beach-props.js?v=assault4",
+    "./tripo-models.js": "./tripo-models.js?v=assault4",
+    "./terrain.js": "./terrain.js?v=assault4",
+    "./battlefield.js": "./battlefield.js?v=assault4",
+    "./beach.js": "./beach.js?v=assault4",
+    "./campaign.js": "./campaign.js?v=assault4",
+    "./carried-prop.js": "./carried-prop.js?v=assault4",
+    "./crossing-audio.js": "./crossing-audio.js?v=assault4",
+    "./crossing.js": "./crossing.js?v=assault4",
+    "./flotation.js": "./flotation.js?v=assault4",
+    "./garrison.js": "./garrison.js?v=assault4",
+    "./gyro.js": "./gyro.js?v=assault4",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=assault4",
+    "./harbor-layout.js": "./harbor-layout.js?v=assault4",
+    "./harbor-render.js": "./harbor-render.js?v=assault4",
+    "./infantry.js": "./infantry.js?v=assault4",
+    "./launch-canvas.js": "./launch-canvas.js?v=assault4",
+    "./launch-render.js": "./launch-render.js?v=assault4",
+    "./littoral.js": "./littoral.js?v=assault4",
+    "./mission.js": "./mission.js?v=assault4",
+    "./omaha-text.js": "./omaha-text.js?v=assault4",
+    "./physics.js": "./physics.js?v=assault4",
+    "./strand-canvas.js": "./strand-canvas.js?v=assault4",
+    "./strand-render.js": "./strand-render.js?v=assault4"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=tripo3"></script>
+<script type="module" src="./campaign.js?v=assault4"></script>
 </body>
 </html>

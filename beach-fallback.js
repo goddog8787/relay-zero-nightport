@@ -58,9 +58,10 @@ export function createCanvas(container){
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
     if(['wall','gate','head'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
       const rise=cam.quiet?0:Math.max(0,1-(state.time-state.flashAt)/.14)*h*.018;
-      c.drawImage(prop,w/2+h*.195,h*.475+rise,h*.805,h*.525);
+      c.drawImage(prop,w/2+h*(.195-.16*(state.aim??0)),h*.475+rise+(state.reloadUntil?h*.09:0),h*.805,h*.525);
       if(state.time-state.flashAt<.06){c.fillStyle='#ffce8a';c.beginPath();c.arc(w/2+h*.14,h*.59,Math.max(2,h*.012),0,Math.PI*2);c.fill();}
     }
+    if(state.night){c.fillStyle=state.time-state.flareAt<7?'rgba(24,33,50,.29)':'rgba(17,29,59,.56)';c.fillRect(0,0,w,h);}
     if(state.phase==='boat'){
       const f=c.createLinearGradient(0,h*.82,0,h);
       f.addColorStop(0,'#333e3b00');f.addColorStop(1,'#132826bc');c.fillStyle=f;c.fillRect(0,h*.82,w,h*.18);

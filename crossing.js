@@ -29,19 +29,17 @@ export function deckPoint(p,x,y,z){
 export function passengerEye(state,reduced){
   const p=boatPose(fleet[0],state.time,state);
   const exit=ease((state.time-20.2)/2.8);
-  const stable=reduced?{...p,y:.12,pitch:0,roll:0}:p;
-  const a=deckPoint(stable,.98*(1-exit),1.73+.10*exit,-.35+exit*5.92);
+  const a=deckPoint(p,0,1.90-.07*exit,-1.18+exit*6.75);
   return {...a,roll:reduced?0:p.roll*.60*(1-exit),pitch:reduced?0:-p.pitch*.55*(1-exit)};
 }
 export const passengers=[];
-for(let row=0;row<6;row++)for(let col=0;col<3;col++){
-  if(row===1&&col===2)continue;
-  const i=row*3+col,n=Math.sin(i*27.9);
-  passengers.push({x:(col-1)*1.02+n*.14,z:-1.24+row*.95+Math.sin(i*18.2)*.15,
-    height:1.60+.17*(.5+.5*n),turn:Math.sin(i*4.1)*.36,seed:i});
+for(let row=0;row<6;row++)for(const side of [-1,1]){
+  const i=passengers.length;
+  passengers.push({x:side*.88,z:-1.33+row*.97+(side>0?.13:0),
+    height:1.60+.16*(.5+.5*Math.sin(i*27.9)),turn:side*.09+.06*Math.sin(i),seed:i});
 }
 export function collapseTime(id,index){
-  if(id===1&&[4,7,13].includes(index))return 8.7+index*.064;
+  if(id===1&&[4,7,10].includes(index))return 8.7+index*.064;
   if(id===2&&[8,11].includes(index))return 11.45+(index-8)*.11;
   if(id===3&&index===9)return 15.9;
   return Infinity;
@@ -54,11 +52,15 @@ export function passengerPose(id,index,t){
   const distance=Math.min(clear*(1.32+.13*Math.cos(index)),16-seat.z+3.1*Math.sin(index*2.7));
   const z=seat.z+fall*.24+distance,off=ease((z-4.55)/1.2);
   const walk=Math.sin(distance*5.5)*Math.min(1,distance)*Math.min(1,Math.max(0,16-seat.z+3.1*Math.sin(index*2.7)-distance));
-  return {x:seat.x+fall*.22+off*(seat.x*1.4+Math.sin(index*2.2)*1.5),
+  return {x:seat.x+fall*.045+off*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:seat.height*(1-bend*.57),lean:fall*.96+Math.sin(t*1.65+index)*.035+walk*.04,
     lift:.035*Math.abs(walk),off,walk,fall,bend};
 }
+// Deck heights sampled from the rendered LCVP along both passenger files.
+const deckProfile=[[0.22, 0.5, 0.5, 0.5, 0.5, 0.49, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21], [0.23, 0.23, 0.23, 0.23, 0.23, 0.23, 0.23, 0.23, 0.25, 0.24, 0.24, 0.24, 0.23, 0.23, 0.23, 0.22, 0.22, 0.22, 0.22, 0.61, 0.61, 0.61, 0.61, 0.6, 0.6]];
 export function passengerFoot(pose,person,beach){
-  const deck=deckPoint(pose,person.x,.23,person.z);
-  return .23+person.lift+person.off*(beach(deck.x,deck.z)-deck.y);
+  const row=deckProfile[person.x>0?1:0],u=Math.max(0,Math.min(row.length-1,(person.z+1.4)/.24)),i=Math.floor(u);
+  const start=row[i]+((row[i+1]??row[i])-row[i])*(u-i);
+  const deck=deckPoint(pose,person.x,start,person.z);
+  return start+person.lift+person.off*(beach(deck.x,deck.z)-deck.y);
 }

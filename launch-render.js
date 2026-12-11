@@ -148,10 +148,10 @@ export function createLaunches(scene,ready){
           const march=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
           const a=march??base;
           const stoop=local.fall*.8+Math.max(0,local.bend);
-          const glance=(i+id)%6===0?1.54:(i+id)%7===0?-1.46:0;
+          const glance=.22*Math.sin(i*2.4+id);
           const turn=seat.turn+glance*(.8+.2*Math.sin(time*.63+i))*(1-ease((time-14)/5));
-          infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,p.roll*(1-local.off)+local.fall*1.18,
-            p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.10),time*6.3+i,
+          infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,-p.roll*(1-local.off)+local.fall*.13,
+            p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.33),time*6.3+i,
             march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17,false,march?.firing??0);
           continue;
         }

@@ -74,3 +74,29 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 @media(max-height:530px){#touchLayer .fire{width:61px}}
 
 #focus[data-answered=true]{width:10px;height:10px;background:transparent;border:2px solid #f0d28e;transform:translate(-50%,-50%) rotate(45deg);border-radius:1px}
+
+/* Landscape thumb controls. All positions are relative to the safe-area layer. */
+#touchLayer{--key:clamp(40px,12vh,54px);--space:7px;--row:calc(var(--key) + var(--space));--base:clamp(37px,11vh,56px)}
+#touchLayer .stick{left:var(--stick-inset,7vw);width:min(var(--stick-size,106px),50vh);bottom:var(--base)}
+#touchLayer :is(#aim,#jump,#reload,#steady,#assist){width:var(--key);height:var(--key);font-size:clamp(10px,3vh,13px)}
+#touchLayer #fire{right:var(--row);bottom:calc(var(--base) + var(--row)*.5);width:calc(var(--key)*1.35)}
+#touchLayer #jump{right:0;bottom:var(--base)}
+#touchLayer #aim{right:0;bottom:calc(var(--base) + var(--row))}
+#touchLayer #reload{right:calc(var(--row)*2.45);bottom:var(--base)}
+#touchLayer #steady{right:calc(var(--row)*2.45);bottom:calc(var(--base) + var(--row))}
+#touchLayer #assist{right:calc(var(--row)*3.55);bottom:var(--base)}
+#touchLayer #aim[aria-pressed=true]{color:#172321;background:var(--gold)}
+#ammo{position:absolute;bottom:var(--bottom);right:calc(var(--right) + 95px);font:700 14px ui-monospace,monospace;background:#15201fdf;border-bottom:2px solid var(--gold);padding:6px 10px}
+#hud[data-touch=true] #spoken{bottom:3%;max-width:40vw}
+#hud[data-aim=true] #focus{box-shadow:0 0 0 6px #17232170,0 0 1px 7px #eee8d3}
+
+#flareMarks i{position:absolute;width:7px;height:7px;border:2px solid #ffe1a8;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 8px #cd944e}
+
+#layoutEditor[open]{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:radial-gradient(ellipse at 55% 67%,#374740,#172421 72%);overflow:hidden}
+.editor-tools{position:absolute;z-index:2;top:var(--top);left:var(--left);right:var(--right);display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;pointer-events:none}
+.editor-tools>*{pointer-events:auto}.editor-tools input{width:clamp(75px,15vw,160px)}
+.editor-tools button{font-size:12px;min-height:35px;padding:0 9px}
+#layoutEditor .editor-hint{position:absolute;left:50%;top:45%;width:max-content;max-width:55%;transform:translate(-50%,-50%);text-align:center;color:#cdd3c8;pointer-events:none}
+#layoutEditor #touchLayer{pointer-events:none}#layoutEditor .touch-control{cursor:grab}
+#layoutEditor .touch-control[data-selected=true]{outline:2px solid var(--gold);outline-offset:3px}
+#customize{margin-top:10px}

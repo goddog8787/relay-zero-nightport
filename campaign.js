@@ -1,6 +1,7 @@
-import {passengerEye} from './crossing.js';
+import {enableLayoutEditor} from './touch-layout.js';
+import {fleet,passengerEye} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
-import {createMission,step,walkingSurface,objective,onObjective,ridgeCount,hitAngle,hitLife,project,boatSeconds} from './mission.js';
+import {createMission,step,walkingSurface,objective,onObjective,clearPath,shoreCount,ridgeCount,hitAngle,hitLife,project,boatSeconds} from './mission.js';
 import {defenders} from './garrison.js';
 import {sectorOrder} from './harbor-layout.js';
 import {getText} from './omaha-text.js';
@@ -8,7 +9,7 @@ import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
 
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
-const defaults={language:'en',quality:'auto',sound:true,sensitivity:100,gyro:'off',padding:18,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
+const defaults={language:'en',quality:'auto',sound:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const options={...defaults};
 try{
   const stored=JSON.parse(localStorage.getItem('omaha-settings')||'{}');
@@ -26,6 +27,7 @@ const keys=new Set(),held=[];
 const camera={x:0,y:1.64,z:-63,yaw:0,pitch:0,fov:63};
 let renderer=null,mode='title',state=null,mobile=coarse,pending=false,gesture=false,gpuPromise=null,gpuDisabled=false;
 let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,lookDrag=null,stick={x:0,z:0},touchAct=false,touchSteady=false,touchFire=false,mouseFire=false;
+let aimed=false,mouseAim=false,jumpPress=false,reloadPress=false,flarePress=false;
 let audio=null,noise=null,lastGyro='',soundscape=null;
 const gyro=createGyro({
   active:()=>mode==='play'&&mobile&&options.gyro==='on',corrected:()=>true,
@@ -45,6 +47,8 @@ function updateSettings(){
     else control.value=String(options[id]);
   }
   options.padding=Number(ui.padding.value);options.sensitivity=Number(ui.sensitivity.value);
+  ui.stick.style.setProperty('--stick-size',clamp(options.stickSize,88,145)+'px');
+  ui.stick.style.setProperty('--stick-inset',clamp(options.stickInset,0,16)+'vw');
   ui.stick.style.setProperty('--pad',options.padding+'px');ui.app.dataset.lowMotion=String(options.motion);
   ui.gyroStatus.textContent=lastGyro?t(lastGyro):'';
 }
@@ -85,13 +89,13 @@ function wash(loud=.15,length=.65,cutoff=710){
   source.connect(filter).connect(amp).connect(audio.destination);source.start();source.stop(now+length);
 }
 function turn(horizontal,vertical){
-  camera.yaw+=horizontal;camera.pitch=clamp(camera.pitch-vertical,-1.16,1.12);
+  camera.yaw+=horizontal*(1-.48*(state?.aim??0));camera.pitch=clamp(camera.pitch-vertical*(1-.48*(state?.aim??0)),-1.16,1.12);
 }
 function moveLook(dx,dy){
   const gain=(mobile?.0038:.0022)*options.sensitivity/100;turn(dx*gain,dy*gain);
 }
 function resetInput(){
-  keys.clear();touchAct=touchSteady=touchFire=mouseFire=false;lookDrag=null;
+  aimed=mouseAim=jumpPress=reloadPress=flarePress=false;keys.clear();touchAct=touchSteady=touchFire=mouseFire=false;lookDrag=null;
   for(const clear of held)clear();
   stick={x:0,z:0};ui.stick.firstElementChild.style.transform='';
 }
@@ -107,8 +111,9 @@ function show(dialog,back=null){
 function close(dialog){
   if(dialog===ui.rotate)pending=false;
   const back=dialog.returnDialog;dialog.returnDialog=null;dialog.close();
-  if(back&&!back.open)show(back);
+  if(back&&!back.open)back.showModal();
 }
+enableLayoutEditor(ui,t,()=>show(ui.layoutEditor,ui.settings));
 for(const dialog of document.querySelectorAll('dialog')){
   dialog.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>close(dialog)));
   dialog.addEventListener('cancel',event=>{
@@ -172,7 +177,7 @@ function begin(userGesture){
     ui.viewport.dataset.physics='rapier';
   }).catch(()=>{if(state===mission)ui.viewport.dataset.physics='fallback';});
   const eye=passengerEye(state,options.motion);
-  Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:.40,pitch:-.050,roll:eye.roll,deckPitch:eye.pitch});
+  Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:.20,fov:63,pitch:-.050,roll:eye.roll,deckPitch:eye.pitch});
   soundscape?.reset();
   resetInput();setMode('play');useCanvas();updateHud();introBeat();
   if(!mobile&&userGesture)requestLock();
@@ -198,6 +203,7 @@ function time(value){
 function finish(){
   resetInput();setMode('done');if(document.pointerLockElement)document.exitPointerLock();
   ui.resultTime.textContent=time(state.time);
+  ui.resultShots.textContent=String(state.shots);
   ui.resultRegroups.textContent=String(state.regroups);ui.endingText.textContent=t('endingText');
   wash(.11,.84,370);show(ui.result);
 }
@@ -238,18 +244,24 @@ function heldLook(button,onChange){
     moveLook(e.clientX-x,e.clientY-y);x=e.clientX;y=e.clientY;
   },()=>onChange(false));
 }
-heldLook(ui.assist,on=>{touchAct=on;});
+bindHeld(ui.jump,()=>{jumpPress=true;},null,()=>{});
+bindHeld(ui.reload,()=>{reloadPress=true;},null,()=>{});
+let aimX=0,aimY=0;
+bindHeld(ui.aim,e=>{aimed=!aimed;aimX=e.clientX;aimY=e.clientY;},e=>{
+  moveLook(e.clientX-aimX,e.clientY-aimY);aimX=e.clientX;aimY=e.clientY;
+},()=>{});
+heldLook(ui.assist,on=>{if(on&&ui.assist.dataset.flare==='true')flarePress=true;else touchAct=on;});
 heldLook(ui.fire,on=>{touchFire=on;});
 bindHeld(ui.steady,()=>{touchSteady=true;},null,()=>{touchSteady=false;});
 ui.viewport.addEventListener('pointerdown',e=>{
   if(mode!=='play'||mobile)return;
   if(e.button===0){mouseFire=true;if(!document.pointerLockElement){gesture=true;requestLock();}}
-  if(e.button===2){lookDrag=e.pointerId;lastX=e.clientX;lastY=e.clientY;}
+  if(e.button===2){mouseAim=true;lookDrag=e.pointerId;lastX=e.clientX;lastY=e.clientY;}
 });
 ui.viewport.addEventListener('contextmenu',e=>e.preventDefault());
-function endMouse(e){if(e.button===0||e.type==='pointercancel')mouseFire=false;if(e.pointerId===lookDrag)lookDrag=null;}
+function endMouse(e){if(e.button===2||e.type==="pointercancel")mouseAim=false;if(e.button===0||e.type==='pointercancel')mouseFire=false;if(e.pointerId===lookDrag)lookDrag=null;}
 window.addEventListener('pointerup',endMouse);window.addEventListener('pointercancel',endMouse);
-window.addEventListener('blur',()=>{mouseFire=false;keys.clear();});
+window.addEventListener('blur',resetInput);
 document.addEventListener('pointermove',e=>{
   if(mode!=='play'||mobile)return;
   if(document.pointerLockElement)moveLook(e.movementX,e.movementY);
@@ -259,6 +271,10 @@ document.addEventListener('keydown',e=>{
   if(mode!=='play')return;
   if(e.code==='Escape'){e.preventDefault();pause();return;}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(!e.repeat&&e.code==='KeyX')flarePress=true;
+  if(!e.repeat&&e.code==='Space')jumpPress=true;
+  if(!e.repeat&&e.code==='KeyR')reloadPress=true;
+  if(!e.repeat&&e.code==='KeyQ')aimed=!aimed;
   keys.add(e.code);
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
@@ -292,17 +308,40 @@ function updateHud(){
   if(phase==='head'&&ridgeCount(s)<2)ui.tracking.textContent=t('guardCount',{n:ridgeCount(s)})+' · '+t(p.label);
   if(inside&&phase==='head'&&ridgeCount(s)<2)ui.actionText.textContent=t('guardCount',{n:ridgeCount(s)});
   ui.actionBar.style.width=(s.control*100)+'%';
-  ui.fire.hidden=!['wall','gate','head'].includes(phase);ui.assist.hidden=phase!=='gate'||Number.isFinite(s.breachAt);
+  ui.fire.hidden=!['wall','gate','head'].includes(phase);
+  const signal=phase==='gate'&&inside&&!Number.isFinite(s.breachAt);
+  const armed=!ui.fire.hidden;
+  ui.assist.hidden=!armed||(!signal&&!s.flareCharge);
+  ui.assist.dataset.flare=String(!signal);
+  ui.assist.textContent=t(signal?'actButton':'flare');
+  for(const button of [ui.aim,ui.reload,ui.jump,ui.steady])button.hidden=!armed;
+  ui.ammo.hidden=!armed;
+  ui.ammo.textContent=s.reloadUntil?t('reloading'):String(s.ammo)+' / 8';
+  ui.aim.setAttribute('aria-pressed',String(armed&&(aimed||mouseAim)));
+  ui.hud.dataset.aim=String(armed&&s.aim>.5);
+  if(phase==='wall'&&s.waypoint>=2&&shoreCount(s)<2){
+    ui.tracking.textContent=t('shoreFight',{n:shoreCount(s)});
+    if(inside)ui.actionText.textContent=ui.tracking.textContent;
+  }
   if(phase==='gate'&&Number.isFinite(s.breachAt)){ui.actionPrompt.hidden=false;ui.actionText.textContent=t('breachClock',{n:Math.max(0,Math.ceil(s.breachAt-s.time))});}
   ui.clock.textContent=time(s.time);ui.nerve.style.width=s.health+'%';ui.nerve.dataset.low=String(s.health<40);
-  ui.count.textContent=s.secured+' / '+sectorOrder.length;
+  if(phase==='wall'||phase==='head'){
+    ui.count.textContent=(phase==='wall'?shoreCount(s):ridgeCount(s))+' / 2';
+    ui.counterLabel.textContent=t('guardsRepelled');
+  }else if(phase==='boat'){
+    ui.count.textContent=String(fleet.length);ui.counterLabel.textContent=t('landingCraft');
+  }else{
+    ui.count.textContent=s.secured+' / '+sectorOrder.length;ui.counterLabel.textContent=t('sectors');
+  }
 }
 function marker(){
   let p=objective(state),guard=false;
-  if(state.phase==='head'&&state.waypoint>0&&ridgeCount(state)<2){
-    const alive=defenders(state).slice(12).filter(a=>a.active);
+  const shoreFight=state.phase==='wall'&&state.waypoint>=2&&shoreCount(state)<2;
+  if(shoreFight||(state.phase==='head'&&state.waypoint>0&&ridgeCount(state)<2)){
+    const troops=defenders(state);
+    const alive=(shoreFight?troops.slice(0,12):troops.slice(12)).filter(a=>a.active);
     let least=Infinity;
-    for(const a of alive){const distance=Math.hypot(a.x-state.x,a.z-state.z);if(distance<least){least=distance;p={...a,label:'ridgeGuard'};guard=true;}}
+    for(const a of alive){const distance=Math.hypot(a.x-state.x,a.z-state.z);if(distance<least){least=distance;p={...a,label:shoreFight?'beachGuard':'ridgeGuard'};guard=true;}}
   }
   if(!p){ui.marker.hidden=true;return;}
   const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight,bearing=hitAngle(p,state.x,state.z,camera.yaw);
@@ -315,6 +354,23 @@ function marker(){
   ui.marker.style.top=(onScreen?clamp(m.y-(guard?26:0),h*.23,h*.67):h*.44)+'px';
   ui.marker.firstElementChild.textContent=onScreen?'◇':bearing<0?'◀':'▶';
   ui.marker.lastElementChild.textContent=t(p.label);
+}
+function flareHud(){
+  const pool=ui.flareMarks.children,time=state.time-state.flareAt;
+  let count=0;
+  if(time>=0&&time<7){
+    const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight;
+    for(const a of defenders(state)){
+      const point={x:a.x,y:a.y+1.42,z:a.z};
+      if(!a.active||Math.hypot(a.x-state.flareX,a.z-state.flareZ)>24)continue;
+      const screen=project(point,camera,w,h);
+      if(!screen||screen.x<20||screen.x>w-20||!clearPath(state,camera,point))continue;
+      const mark=pool[count++];mark.hidden=false;
+      mark.style.left=screen.x+'px';mark.style.top=(screen.y-14)+'px';
+      if(count===pool.length)break;
+    }
+  }
+  for(let i=count;i<pool.length;i++)pool[i].hidden=true;
 }
 function damageHud(){
   const nodes=ui.hitCompass.children,hits=state.hits;
@@ -348,9 +404,13 @@ function frame(now){
   const x=(lr*Math.cos(camera.yaw)+fb*Math.sin(camera.yaw))/divisor;
   const z=(fb*Math.cos(camera.yaw)-lr*Math.sin(camera.yaw))/divisor;
   const events=[];
-  const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,steady:keys.has('Space')||touchSteady};
+  const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,reload:reloadPress,steady:keys.has('ShiftLeft')||touchSteady};
   const steps=Math.ceil(dt/(state.physics?1/45:.045));
-  for(let i=0;i<steps;i++)events.push(...step(state,dt/steps,input));
+  for(let i=0;i<steps;i++){
+    events.push(...step(state,dt/steps,input));input.jump=input.reload=input.flare=false;
+  }
+  if(steps)jumpPress=reloadPress=flarePress=false;
+  state.night=options.night;camera.fov=63-21*state.aim;
   if(state.phase==='boat')introBeat();
   for(const event of events){
     if(event==='complete'){updateHud();finish();return;}
@@ -387,6 +447,6 @@ function frame(now){
   ui.arrival.hidden=state.time>=3.6;
   ui.danger.style.opacity=String(state.shake*(options.motion?.17:.52));
   ui.focus.dataset.answered=String(state.time-state.answerAt<.36);
-  renderer.render(camera,state);marker();damageHud();
+  renderer.render(camera,state);marker();damageHud();flareHud();
 }
 requestAnimationFrame(frame);

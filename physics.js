@@ -91,7 +91,7 @@ export async function createPhysics(){
       body.setTranslation({x:state.x,y:walkingSurface(state.x,state.z)+centerY+.035,z:state.z},true);
       fall=0;
     },
-    move(state,dx,dz,dt){
+    move(state,dx,dz,dt,jump){
       if(gate.isEnabled()&&state.time-state.gateAt>.8)gate.setEnabled(false);
       if(!body){
         body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()
@@ -99,7 +99,8 @@ export async function createPhysics(){
         collider=world.createCollider(RAPIER.ColliderDesc.capsule(halfHeight,radius),body);
       }
       world.timestep=dt;
-      fall=controller.computedGrounded()?-.55:Math.max(-22,fall-9.81*dt);
+      const grounded=controller.computedGrounded();
+      fall=jump&&grounded?4.9:grounded?-.55:Math.max(-22,fall-12*dt);
       const start=body.translation();
       controller.computeColliderMovement(collider,{x:dx,y:fall*dt,z:dz});
       const delta=controller.computedMovement();
@@ -108,7 +109,7 @@ export async function createPhysics(){
       const next=body.translation();
       state.x=next.x;
       state.z=next.z;
-      state.physicalY=next.y-centerY;
+      state.physicalY=next.y-centerY;state.grounded=controller.computedGrounded();
       for(let i=0;i<cargo.length;i++){
         Object.assign(poses[i],cargo[i].translation());
         poses[i].rotation=cargo[i].rotation();

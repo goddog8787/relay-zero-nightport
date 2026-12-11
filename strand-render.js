@@ -14,7 +14,7 @@ function imageMap(name,color=false,mirror=false){
 }
 const atmosphere=`
   uniform sampler2D cloudMap;
-  uniform vec3 sunDir;
+  uniform vec3 sunDir;uniform float moonlit;
   vec3 cloudLight(vec3 d){
     float h=max(.0,d.y);
     vec2 uv=d.xz/(.48+h)*.48+vec2(.36,.41);
@@ -22,6 +22,7 @@ const atmosphere=`
     float luma=dot(cloud,vec3(.24,.66,.10));
     vec3 sky=mix(vec3(.50,.57,.61),cloud*(.74+.52*luma),smoothstep(0.,.31,h));
     float facing=max(dot(d,sunDir),0.);
+    if(moonlit>.5)return sky*vec3(.10,.15,.24)+vec3(.62,.73,.89)*smoothstep(.9989,.9997,facing);
     return sky+vec3(.83,.64,.38)*pow(facing,19.)+vec3(2.1,1.85,1.5)*smoothstep(.995,.9995,facing);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
@@ -40,7 +41,7 @@ export function buildCoast(scene,ready){
   const cloud=imageMap('cloudbank.webp',true,true),sand=imageMap('strand.webp',true);
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
   const lace=imageMap('lace.webp',false,true);
-  const shared={foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
+  const shared={moonlit:{value:0},foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
     field:{value:noise},clock:{value:0},launches:{value:fleet.map(()=>new T.Vector4())}};
   const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
     uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
@@ -152,7 +153,7 @@ export function buildCoast(scene,ready){
       foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
       col=mix(col,vec3(.83,.87,.86),foam);
       col=mix(col,vec3(.38,.46,.49),smoothstep(85.,390.,viewDist)*.68);
-      gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
+      col=mix(col,col*vec3(.18,.25,.40),moonlit);gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
       ${outputChunks}
     }`});
   const water=new T.Mesh(oceanGeo,waterMat);water.renderOrder=1;scene.add(water);
@@ -175,7 +176,7 @@ export function buildCoast(scene,ready){
     }
     if(alive)ready();
   });
-  return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;
+  return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
     for(const craft of fleet){
       const p=boatPose(craft,state.time,state);
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));

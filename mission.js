@@ -11,6 +11,7 @@ const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
 export function walkingSurface(x,z) { return deckHeight(x,z)??beachSurface(x,z); }
 export function createMission() {
   return {
+    ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
     shake:0,move:0,flashAt:-10,shots:0,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity), projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
@@ -21,6 +22,7 @@ const approach={
   head:[{x:3.8,z:36.4,radius:2.9,label:'riseName'}]
 };
 export function objective(s){return approach[s.phase]?.[s.waypoint]??sectors[s.phase]??null;}
+export function shoreCount(s){return Math.min(2,s.defeated.slice(0,12).filter(Number.isFinite).length);}
 export function ridgeCount(s){return Math.min(2,s.defeated.slice(12).filter(Number.isFinite).length);}
 export function onObjective(s) {
   const p=objective(s);
@@ -82,15 +84,19 @@ function battle(s,input,events){
   }
   while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
-function movePlayer(s,dx,dz,dt) {
+function movePlayer(s,dx,dz,dt,jump) {
   const x=clamp(s.x+dx,-extent.x,extent.x),z=clamp(s.z+dz,extent.back,extent.front);
-  if(!Number.isFinite(s.gateAt)&&Math.abs(x-wire.x)<wire.w/2+.25&&Math.abs(z-wire.z)<.44)return;
-  if(s.physics) s.physics.move(s,x-s.x,z-s.z,dt);
+  const blocked=!Number.isFinite(s.gateAt)&&Math.abs(x-wire.x)<wire.w/2+.25&&Math.abs(z-wire.z)<.44;
+  if(s.physics) s.physics.move(s,blocked?0:x-s.x,blocked?0:z-s.z,dt,jump);
   else{
     const here=walkingSurface(s.x,s.z),target=walkingSurface(x,z);
     const gateClosed=s.time-s.gateAt<=.8&&Math.abs(x-pier.x)<pier.width/2+.2&&Math.abs(z-gateZ)<.38;
     const solid=structures.some(p=>Math.abs(x-p.x)<p.w/2+.22&&Math.abs(z-p.z)<p.d/2+.22);
-    if(target-here<.36&&!gateClosed&&!solid){s.x=x;s.z=z;}
+    if(!blocked&&target-here<.36&&!gateClosed&&!solid){s.x=x;s.z=z;}
+    if(jump&&s.grounded)s.jumpSpeed=4.8;
+    s.jumpSpeed-=12*dt;s.jumpHeight=Math.max(0,s.jumpHeight+s.jumpSpeed*dt);
+    s.grounded=s.jumpHeight===0;if(s.grounded)s.jumpSpeed=0;
+    s.physicalY=walkingSurface(s.x,s.z)+s.jumpHeight;
   }
 }
 function capture(s,events) {
@@ -119,6 +125,7 @@ export function step(s,dt,input) {
     s.recover=Math.max(0,s.recover-dt);
     if(s.recover===0){
       Object.assign(s,s.checkpoint);s.physicalY=walkingSurface(s.x,s.z);
+      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=0;s.ammo=8;s.grounded=true;
       s.physics?.regroup(s);s.health=90;s.nextVolley=s.time+5;s.hits.length=0;
       events.push('backIn');
     }
@@ -131,11 +138,18 @@ export function step(s,dt,input) {
     }
     return events;
   }
+  if(input.flare&&s.flareCharge){
+    s.flareCharge=false;s.flareAt=s.time;s.flareX=s.x;s.flareZ=s.z+9;events.push('lightUp');
+  }
   const water=s.z<0&&deckHeight(s.x,s.z)===null;
-  const speed=(input.steady?2.15:3.55)*(water?.74:1);
+  if(s.reloadUntil&&s.time>=s.reloadUntil){s.ammo=8;s.reloadUntil=0;}
+  if(!s.reloadUntil&&s.ammo<8&&(input.reload||(!s.ammo&&input.fire)))s.reloadUntil=s.time+1.35;
+  s.aim+=((input.aim&&!s.reloadUntil?1:0)-s.aim)*(1-Math.exp(-dt*16));
+  const speed=(input.steady||input.aim?2.4:4.15)*(water?.74:1);
   s.move=Math.min(1,Math.hypot(input.x,input.z));
-  movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt);
-  if(input.fire&&s.time-s.flashAt>=.57){
+  movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt,input.jump);
+  if(input.fire&&!s.reloadUntil&&s.ammo>0&&s.time-s.flashAt>=.32){
+    s.ammo--;
     s.flashAt=s.time;s.shots++;events.push('returnFire');
     const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
     let target=-1,nearMiss=-1,nearest=Infinity;
@@ -162,9 +176,14 @@ export function step(s,dt,input) {
   if(s.time-s.lastHit>.9)s.health=Math.min(100,s.health+dt*(input.steady?7.2:3.25));
   const current=objective(s);
   if(current&&onObjective(s)&&!current.seconds){
-    s.waypoint++;events.push('waypoint');return events;
+    s.waypoint++;
+    if(current.label==='wreckName'&&!s.supplied){s.supplied=true;s.flareCharge=true;s.ammo=8;s.health=Math.min(100,s.health+30);s.reloadUntil=0;events.push('resupply');}
+    else events.push('waypoint');
+    return events;
   }
+  if(s.phase==='wall'&&shoreCount(s)<2)return events;
   if(s.phase==='head'&&ridgeCount(s)<2)return events;
+  if(s.phase!=='gate'&&onObjective(s)){capture(s,events);return events;}
   if(onObjective(s)&&(s.phase!=='gate'||input.act)){
     s.control=Math.min(1,s.control+dt/current.seconds);
     if(s.control>=1){if(s.phase==='gate'){s.breachAt=s.time+5;events.push('countdown');}else capture(s,events);}

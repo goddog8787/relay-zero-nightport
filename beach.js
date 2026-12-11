@@ -70,13 +70,16 @@ export function createBeach(container,onLoss){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();onLoss();});
   const scene=new T.Scene();
   scene.background=new T.Color(0x9ba9a1);scene.fog=new T.FogExp2(0xbac6c8,.0044);
-  scene.add(new T.HemisphereLight(0xdceaff,0x7b746a,1.35));
+  const ambient=new T.HemisphereLight(0xdceaff,0x7b746a,1.35);scene.add(ambient);
   const sun=new T.DirectionalLight(0xffe9c9,2.05);
   sun.castShadow=true;
   sun.shadow.normalBias=.029;sun.shadow.bias=-.00018;
   Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:80});
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun,sun.target);
+  const flare=new T.PointLight(0xffc785,0,44,1.4);
+  const spark=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshBasicMaterial({color:0xffedc3}));
+  flare.add(spark);scene.add(flare);
   const view=new T.PerspectiveCamera(63,1,.095,500);
   const coast=buildCoast(scene,()=>{
     container.dataset.coast='strand';renderer.shadowMap.needsUpdate=true;
@@ -110,6 +113,17 @@ export function createBeach(container,onLoss){
   }
   function render(camera,state){
 
+    const age=state.time-state.flareAt;
+    flare.visible=age>=0&&age<7;
+    if(flare.visible){
+      flare.position.set(-state.flareX+age*.24,4+Math.min(1,age*2)*8-age*.41,state.flareZ);
+      flare.intensity=140*(1-age/7);
+    }
+    const night=!!state.night;
+    ambient.color.setHex(night?0x9eb8df:0xdceaff);ambient.intensity=night?.65:1.35;
+    sun.color.setHex(night?0xc1d5ff:0xffe9c9);sun.intensity=night?.74:2.05;
+    scene.fog.color.setHex(night?0x405267:0xbac6c8);
+    if(view.fov!==camera.fov){view.fov=camera.fov;view.updateProjectionMatrix();}
     const x=camera.x,y=camera.y,z=camera.z;
     const q=Math.cos(camera.pitch+(camera.deckPitch??0));
     view.position.set(-x,y,z);

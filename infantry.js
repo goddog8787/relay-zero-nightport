@@ -39,8 +39,13 @@ export function createInfantry(scene,ready) {
   let closed=false,quality='auto',readyForFrames=false;
   const depth=animateShader(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}));
   mats.push(depth);
+  const handA=new T.Vector3(),handB=new T.Vector3(),forward=new T.Vector3(0,0,1);
   const factions={},grip=new T.Object3D(),propMatrix=new T.Matrix4();
-  const furniture=new T.BoxGeometry(.037,.056,.34);furniture.translate(0,0,.014);
+  const outline=new T.Shape();
+  outline.moveTo(-.18,-.036);outline.lineTo(-.116,-.031);outline.quadraticCurveTo(-.067,-.004,-.03,-.018);
+  outline.lineTo(.168,-.013);outline.lineTo(.168,.015);outline.lineTo(-.145,.024);outline.lineTo(-.18,.015);outline.closePath();
+  const furniture=new T.ExtrudeGeometry(outline,{depth:.021,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:2,curveSegments:5});
+  furniture.translate(0,0,-.0105);furniture.rotateY(-Math.PI/2);
   const tube=new T.CylinderGeometry(.014,.018,.35,8);tube.rotateX(Math.PI/2);tube.translate(0,.018,.27);
   const equipment=[new T.InstancedMesh(furniture,new T.MeshStandardMaterial({color:0x644734,roughness:.79}),max),
     new T.InstancedMesh(tube,new T.MeshStandardMaterial({color:0x414647,roughness:.54,metalness:.42}),max)];
@@ -88,8 +93,20 @@ export function createInfantry(scene,ready) {
       const width=.96+.07*Math.sin(seed*40);
       pose.scale.set(height*width,height,height);pose.updateMatrix();
       m.setMatrixAt(i,pose.matrix);
-      grip.position.set(german?.12:.028,(german?.51:.69)-brace*.037+firing*.026,.135+.02*Math.sin(phase)*pace);
-      grip.rotation.set((german?.57:.10)-firing*.25,german?-.24:.015,0);
+      // Fit the prop between two hand landmarks on this faction's actual mesh.
+      handA.set(german?-.20:.052,german?.52:.766,german?-.01:.035);
+      handB.set(german?.15:-.10,german?.56:.768,german?.157:.139);
+      for(const hand of [handA,handB]){
+        const arm=T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
+        const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.43-.38*firing);
+        const y=hand.y-.76,z=hand.z;
+        hand.y=.76+Math.cos(swing)*y-Math.sin(swing)*z;hand.z=Math.sin(swing)*y+Math.cos(swing)*z;
+        const tilt=.38*brace*T.MathUtils.smoothstep(.47,.71,hand.y),wy=hand.y-.49,wz=hand.z;
+        hand.y=.49+Math.cos(tilt)*wy-Math.sin(tilt)*wz-.045*brace+.017*Math.abs(Math.cos(phase))*pace;
+        hand.z=Math.sin(tilt)*wy+Math.cos(tilt)*wz;
+      }
+      grip.position.copy(handA).lerp(handB,.58);grip.position.y+=.012;
+      grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
       grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
       for(const prop of equipment)prop.setMatrixAt(prop.count++,propMatrix);
       const value=.84+.18*(.5+.5*Math.cos(seed*3.4));
