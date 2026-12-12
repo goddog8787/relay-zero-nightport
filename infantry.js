@@ -25,17 +25,35 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   if(!normalOnly)v.y+=.017*abs(cos(movement.x))*movement.y-.045*movement.z;
   return v;
 }`;
-function animateShader(material){
+export function animateShader(material,portrait=false){
   material.onBeforeCompile=shader=>{
     shader.vertexShader=deformation+'\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=poseInfantry(transformed,false);')
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=poseInfantry(objectNormal,true);');
+    if(!portrait)return;
+    shader.vertexShader='varying vec3 garmentPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngarmentPoint=position;');
+    shader.fragmentShader='varying vec3 garmentPoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 albedo=diffuseColor.rgb;
+      float warmth=(albedo.r-albedo.g)/max(.035,albedo.r);
+      float skin=smoothstep(.34,.56,warmth);
+      float fabric=(1.-skin)*smoothstep(.015,.10,max(albedo.r,albedo.g)-albedo.b);
+      float luma=dot(albedo,vec3(.213,.715,.072));
+      vec3 canvasTone=mix(albedo,vec3(luma),.26)*vec3(.83,.93,.98);
+      diffuseColor.rgb=mix(albedo,canvasTone,fabric);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(albedo,vec3(luma),.17)*vec3(1.03,1.04,1.01),skin*.62);
+      vec2 threads=vec2(garmentPoint.x+.38*garmentPoint.z,garmentPoint.y-.18*garmentPoint.z)*1150.;
+      vec2 filtering=1.-smoothstep(vec2(.35),vec2(2.8),fwidth(threads));
+      float weave=dot(sin(threads)*filtering,vec2(.044,.032));
+      diffuseColor.rgb*=1.+fabric*weave;
+    `);
   };
+  material.customProgramCacheKey=()=>portrait?'infantry-cloth-v2':'infantry-pose';
   return material;
 }
 export function createInfantry(scene,ready) {
   const max=160,pose=new T.Object3D(),color=new T.Color();
-  const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),3.2);
+  const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.3);
   let closed=false,quality='auto',readyForFrames=false;
   const depth=animateShader(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}));
   mats.push(depth);
@@ -50,45 +68,67 @@ export function createInfantry(scene,ready) {
   const equipment=[new T.InstancedMesh(furniture,new T.MeshStandardMaterial({color:0x644734,roughness:.79}),max),
     new T.InstancedMesh(tube,new T.MeshStandardMaterial({color:0x414647,roughness:.54,metalness:.42}),max)];
   for(const m of equipment){m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);}
+  const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.ShaderMaterial({
+    vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.035,.026,.018,.48*pow(max(0.,1.-dot(v,v)),2.));}`,
+    transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+  }),max);
+  const foot=new T.Object3D();shade.count=0;shade.frustumCulled=false;scene.add(shade);
+  const portraits={},requested=new Set();
+  function batch(key,name,part){
+    const g=part.geometry,material=animateShader(part.material,name==='Portrait');mats.push(material);
+    for(const [attr,n] of [['firingPose',1],['movement',4]]){
+      g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
+    }
+    const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name=key+' '+name;mesh.frustumCulled=false;
+    mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;
+    scene.add(mesh);batches.push(mesh);return mesh;
+  }
+  function portrait(key){
+    if(quality==='fast'||requested.has(key)||!factions[key])return;
+    requested.add(key);
+    loadModel(key+'-portrait').then(model=>{
+      if(closed){discard(model);return;}
+      portraits[key]=batch(key,'Portrait',model.getObjectByName('Close'));
+      scene.userData[key+'Portrait']=true;
+    }).catch(()=>{requested.delete(key);});
+  }
   for(const key of ['ally','guard']){
     loadModel(key).then(model=>{
       if(closed){discard(model);return;}
-      const pair=['Close','Distant'].map(name=>{
-        const part=model.getObjectByName(name),g=part.geometry;
-        const material=animateShader(part.material);mats.push(material);
-        for(const [attr,n] of [['firingPose',1],['movement',4]]){
-          g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
-        }
-        const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
-        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name=key+' '+name;mesh.frustumCulled=false;
-        mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;
-        scene.add(mesh);batches.push(mesh);return mesh;
-      });
+      const pair=['Close','Distant'].map(name=>batch(key,name,model.getObjectByName(name)));
       const skin=pair[0].material;
       new T.TextureLoader().load(new URL('./assets/tripo/'+key+'-normal.webp',import.meta.url).href,tex=>{
         if(closed){tex.dispose();return;}
         tex.flipY=false;skin.normalMap=tex;skin.normalScale.set(.48,-.48);skin.needsUpdate=true;
       });
       factions[key]=pair;readyForFrames=Boolean(factions.guard&&factions.ally);
-      if(readyForFrames)ready();
+      if(readyForFrames){ready();portrait('ally');portrait('guard');}
     }).catch(err=>console.warn('Infantry unavailable:',key,err.message));
   }
   return {
     get ready(){return readyForFrames;},
-    setQuality(q){quality=q;},
+    setQuality(q){quality=q;if(readyForFrames){portrait('ally');portrait('guard');}},
     begin(camera){
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-      for(const m of batches)m.count=0;
+      shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
     add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       bounds.center.set(-x,y+height*.55,z);
-      if(distance>64&&!frustum.intersectsSphere(bounds))return;
+      if(!frustum.intersectsSphere(bounds))return;
+      if(distance<625&&z>0){
+        foot.position.set(-x,y+.028,z);foot.rotation.y=-yaw;
+        foot.scale.set(.9+pace*.22,1,.71+pace*.73);foot.updateMatrix();
+        shade.setMatrixAt(shade.count++,foot.matrix);
+      }
       const limit=quality==='high'?24:quality==='fast'?7.5:14;
-      const m=factions[german?'guard':'ally'][distance<limit*limit?0:1],i=m.count++;
+      const key=german?'guard':'ally',portraitLimit=quality==='high'?5.5:3.5;
+      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='high'?6:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const width=.96+.07*Math.sin(seed*40);
       pose.scale.set(height*width,height,height);pose.updateMatrix();
@@ -107,6 +147,8 @@ export function createInfantry(scene,ready) {
       }
       grip.position.copy(handA).lerp(handB,.58);grip.position.y+=.012;
       grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
+      // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
+      grip.scale.setScalar(german?1:.74+.26*T.MathUtils.smoothstep(distance,1.2,5));
       grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
       for(const prop of equipment)prop.setMatrixAt(prop.count++,propMatrix);
       const value=.84+.18*(.5+.5*Math.cos(seed*3.4));
@@ -116,13 +158,14 @@ export function createInfantry(scene,ready) {
       m.geometry.attributes.firingPose.setX(i,firing);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },
-    end(){for(const m of equipment)m.instanceMatrix.needsUpdate=true;
+    end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment)m.instanceMatrix.needsUpdate=true;
       for(const m of batches){
       m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},
     dispose(){
-      closed=true;for(const m of new Set(mats)){m.map?.dispose();m.normalMap?.dispose();m.dispose();}
+      scene.remove(shade);shade.geometry.dispose();shade.material.dispose();shade.dispose();
+      closed=true;for(const m of new Set(mats)){m.map?.dispose();m.normalMap?.dispose();m.roughnessMap?.dispose();m.dispose();}
       for(const m of equipment){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}
       for(const m of batches){scene.remove(m);m.geometry.dispose();m.dispose();}
     }

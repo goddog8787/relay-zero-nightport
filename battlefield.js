@@ -1,12 +1,16 @@
+import {quayGuard} from './convoy.js';
 // Fictional cast positions in the playable set. Heights are sampled at runtime.
 export const posts=[
   [-15,15],[-11,20.8],[.9,19.1],[7.2,21.3],[14,19.5],[-19,23],
   [-15,29],[-7,27],[.1,28.6],[8.8,31.3],[14.7,31],[20.4,34],
-  [-10.2,40],[-3.2,39],[4.3,39.5],[12.4,41.2],[17.3,44],[21.4,46.2]
+  [-10.2,40],[-3.2,39],[4.3,39.5],[12.4,41.2],[17.3,44],[21.4,46.2],
+  [11,6],[30,3],[13.4,11],[10.8,3],[28.5,6],[13,14]
 ];
 export function soldier(s,i,height){
   const [px,pz]=posts[i],down=s.defeated[i];
-  const end=Number.isFinite(s.retreatAt)?s.retreatAt:Infinity;
+  const reinforcement=i>=18;
+  const present=!reinforcement||quayGuard(s,i);
+  const end=!reinforcement&&Number.isFinite(s.retreatAt)?s.retreatAt:Infinity;
   const age=Math.max(0,s.time-end-i*.045),route=Number.isFinite(down)?0:Math.min(1,age/3.6);
   const shift=Math.sin(Math.min(s.time,down)*.78+i*2)*.82;
   const x=px+shift+route*(i%2?4:-3),z=pz+route*9;
@@ -15,7 +19,7 @@ export function soldier(s,i,height){
   const fall=Number.isFinite(down)?Math.min(1,(s.time-down)/.48):0;
   return {x,y,z,yaw:age>0?(i%2?.42:-.32):Math.atan2(s.x-x,s.z-z),
     pace:route>0?.93:hiding||fall?0:Math.abs(Math.cos(s.time*.78+i*2))*.36,
-    firing,brace:hiding?.85:.22,fall,visible:route<1,active:!Number.isFinite(down)&&!hiding&&age===0};
+    firing,brace:hiding?.85:.22,fall,visible:present&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.
 export function intersectsBox(a,b,box){

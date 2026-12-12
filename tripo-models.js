@@ -14,7 +14,7 @@ export async function loadModel(key){
 export function discard(model){
   const materials=new Set();
   model.traverse(o=>{if(o.isMesh){o.geometry.dispose();materials.add(o.material);}});
-  for(const m of materials){m.map?.dispose();m.dispose();}
+  for(const m of materials){m.map?.dispose();m.normalMap?.dispose();m.roughnessMap?.dispose();m.dispose();}
 }
 export function setDressing(scene){
   let closed=false;

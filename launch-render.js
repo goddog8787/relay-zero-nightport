@@ -5,6 +5,7 @@ import {fleet,boatPose,passengers,passengerPose,passengerFoot,deckPoint,collapse
 import {beachSurface} from './mission.js';
 import {createInfantry} from './infantry.js';
 import {loadModel,discard} from './tripo-models.js';
+import {harborLights} from './harbor-lights.js';
 import {posts} from './battlefield.js';
 import {squadAdvance,defenders} from './garrison.js';
 
@@ -112,6 +113,8 @@ export function createLaunches(scene,ready){
     const spray=Array.from({length:10},()=>{const s=new T.Sprite(mistMat);root.add(s);return s;});
     return {root,timber,crew,ramp:root.getObjectByName('ramp'),spray};
   });
+  const leadBulb=new T.Mesh(new T.SphereGeometry(.13,12,8),new T.MeshBasicMaterial({color:0xffdd91}));
+  leadBulb.position.set(-.85,1.62,-1.6);boats[1].root.add(leadBulb);
   let closed=false;
   loadModel('craft').then(model=>{
     if(closed){discard(model);return;}
@@ -133,8 +136,10 @@ export function createLaunches(scene,ready){
   const spray=Array.from({length:6},()=>{const s=new T.Sprite(mistMat);scene.add(s);return s;});
   const silhouettes=crowd(atlas,7,posts.length);silhouettes.material.color.set(0x899592);scene.add(silhouettes);
   const o=new T.Object3D();
+  let renderConvoy;
   function update(camera,state){
-    const time=state.time;infantry.begin(camera);
+    if(state.convoy){renderConvoy??=harborLights(scene,boats[0].timber);renderConvoy(state);}else if(renderConvoy)renderConvoy(state);
+    const time=state.time;leadBulb.visible=state.phase==='boat'&&!state.leadReplied&&Math.sin(time*6)>-.2;infantry.begin(camera);
     boats.forEach(({root,crew,ramp,spray},id)=>{
       const p=boatPose(fleet[id],time,state);
       root.position.set(-p.x,p.y,p.z);

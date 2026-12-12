@@ -120,8 +120,8 @@ export function createBeach(container,onLoss){
       flare.intensity=140*(1-age/7);
     }
     const night=!!state.night;
-    ambient.color.setHex(night?0x9eb8df:0xdceaff);ambient.intensity=night?.65:1.35;
-    sun.color.setHex(night?0xc1d5ff:0xffe9c9);sun.intensity=night?.74:2.05;
+    ambient.color.setHex(night?0xacc6e9:0xdceaff);ambient.intensity=night?.93:1.35;
+    sun.color.setHex(night?0xc1d5ff:0xffe9c9);sun.intensity=night?1.09:2.05;
     scene.fog.color.setHex(night?0x405267:0xbac6c8);
     if(view.fov!==camera.fov){view.fov=camera.fov;view.updateProjectionMatrix();}
     const x=camera.x,y=camera.y,z=camera.z;
@@ -154,6 +154,8 @@ export function createBeach(container,onLoss){
   const sunOffset=new T.Vector3(...sunDirection).multiplyScalar(45);
   function release(root){
     root.traverse(obj=>{
+      obj.userData.disposeGlow?.();
+      if(obj.isSprite){obj.material.dispose();return;}
       if(!obj.isMesh)return;
       const m=obj.material;
       if(obj.geometry===block)return;

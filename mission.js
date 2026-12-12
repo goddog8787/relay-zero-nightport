@@ -1,17 +1,18 @@
+import {harborTarget,openConvoy,advanceConvoy} from './convoy.js';
 import {beachSurface} from './terrain.js';
 export {ground,beachSurface} from './terrain.js';
 import {flotsam} from './littoral.js';
 import {posts,soldier,intersectsBox,mixPoint} from './battlefield.js';
-import {crossingSeconds,fleet,passengerEye} from './crossing.js';
+import {crossingSeconds,fleet,passengerEye,boatPose} from './crossing.js';
 import {sectors,deckHeight,gateZ,pier,structures} from './harbor-layout.js';
 
 export const boatSeconds = crossingSeconds;
 export const extent = {x:32,back:-29,front:48};
 const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
 export function walkingSurface(x,z) { return deckHeight(x,z)??beachSurface(x,z); }
-export function createMission() {
+export function createMission(veteran=false) {
   return {
-    ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
+    veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
     shake:0,move:0,flashAt:-10,shots:0,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity), projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
@@ -21,9 +22,12 @@ const approach={
   wall:[{x:1.5,z:1.5,radius:4,label:'surfName'},{x:-11.5,z:8,radius:3.6,label:'wreckName'}],
   head:[{x:3.8,z:36.4,radius:2.9,label:'riseName'}]
 };
-export function objective(s){return approach[s.phase]?.[s.waypoint]??sectors[s.phase]??null;}
-export function shoreCount(s){return Math.min(2,s.defeated.slice(0,12).filter(Number.isFinite).length);}
-export function ridgeCount(s){return Math.min(2,s.defeated.slice(12).filter(Number.isFinite).length);}
+export function leadLaunch(s){const p=boatPose(fleet[1],s.time,s);return {x:p.x,y:p.y+1.65,z:p.z,label:'leadLaunch'};}
+export function objective(s){if(s.phase==='quay'||s.phase==='convoy')return harborTarget(s);return approach[s.phase]?.[s.waypoint]??sectors[s.phase]??null;}
+export const shoreGoal=s=>s.veteran?4:2;
+export const ridgeGoal=s=>s.veteran?3:2;
+export function shoreCount(s){return Math.min(shoreGoal(s),s.defeated.slice(0,12).filter(Number.isFinite).length);}
+export function ridgeCount(s){return Math.min(ridgeGoal(s),s.defeated.slice(12,18).filter(Number.isFinite).length);}
 export function onObjective(s) {
   const p=objective(s);
   return !!p && Math.hypot(s.x-p.x,s.z-p.z)<p.radius;
@@ -106,13 +110,16 @@ function capture(s,events) {
   }else if(s.phase==='gate'){
     s.checkpoint={x:3.6,z:28.1};s.gateAt=s.time;s.phase='head';events.push('gateTaken');
   }else{
-    s.phase='won';s.retreatAt=s.time;s.hits.length=0;s.projectiles.length=0;s.celebrate=4.3;events.push('colorsUp');
+    s.phase='quay';s.retreatAt=s.time;s.checkpoint={x:s.x,z:s.z};s.hits.length=s.projectiles.length=0;events.push('colorsUp');
   }
 }
 export function step(s,dt,input) {
   if(s.phase==='done')return [];
   s.time+=dt;
   const events=[];
+  if(s.time>=900){
+    s.time=900;s.expired=s.phase!=='won';s.phase='done';return ['complete'];
+  }
   s.shake=Math.max(0,s.shake-dt*1.18);
   if(!s.boats||s.time<crossingSeconds+8)s.physics?.floatBoats(s,dt);
   if(s.phase==='won'){
@@ -133,6 +140,14 @@ export function step(s,dt,input) {
   }
   if(s.phase==='boat'){
     const eye=passengerEye(s,false);s.x=eye.x;s.z=eye.z;
+    if(s.time>=2.5&&!s.leadReplied){
+      const target=leadLaunch(s);
+      const range=Math.hypot(target.x-s.x,target.z-s.z);
+      const tilt=Math.atan2(target.y-eye.y,range);
+      const aligned=Math.abs(hitAngle(target,s.x,s.z,input.yaw??0))<.36&&Math.abs((input.pitch??0)-tilt)<.28;
+      s.leadLock=input.act&&aligned?Math.min(1,s.leadLock+dt/.5):0;
+      if(s.leadLock>=1){s.leadReplied=true;s.flareCharge=true;events.push('leadReply');}
+    }
     if(s.time>=boatSeconds){
       s.phase='wall';s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;events.push('landing');
     }
@@ -156,6 +171,7 @@ export function step(s,dt,input) {
     for(let i=0;i<posts.length;i++){
       if(Number.isFinite(s.defeated[i]))continue;
       const a=soldier(s,i,beachSurface),body={x:a.x,y:a.y+1.05,z:a.z};
+      if(!a.visible)continue;
       const d=Math.hypot(body.x-s.x,body.z-s.z);
       const angle=Math.abs(hitAngle(body,s.x,s.z,input.yaw??0));
       if(d>=nearest||angle>Math.atan2(1.5,d)+.015)continue;
@@ -173,7 +189,13 @@ export function step(s,dt,input) {
     if(s.time>=s.breachAt)capture(s,events);
     return events;
   }
-  if(s.time-s.lastHit>.9)s.health=Math.min(100,s.health+dt*(input.steady?7.2:3.25));
+  if(s.time-s.lastHit>(s.veteran?3:.9))s.health=Math.min(100,s.health+dt*(input.steady?7.2:3.25));
+  if(s.phase==='quay'){
+    if(s.z<=18||Math.hypot(s.x-20,s.z-19.4)<3.1)s.onRamp=true;
+    if(s.onRamp&&onObjective(s)){openConvoy(s);events.push('convoyStart');}
+    return events;
+  }
+  if(s.phase==='convoy'){advanceConvoy(s,dt,input,events);return events;}
   const current=objective(s);
   if(current&&onObjective(s)&&!current.seconds){
     s.waypoint++;
@@ -181,8 +203,8 @@ export function step(s,dt,input) {
     else events.push('waypoint');
     return events;
   }
-  if(s.phase==='wall'&&shoreCount(s)<2)return events;
-  if(s.phase==='head'&&ridgeCount(s)<2)return events;
+  if(s.phase==='wall'&&shoreCount(s)<shoreGoal(s))return events;
+  if(s.phase==='head'&&ridgeCount(s)<ridgeGoal(s))return events;
   if(s.phase!=='gate'&&onObjective(s)){capture(s,events);return events;}
   if(onObjective(s)&&(s.phase!=='gate'||input.act)){
     s.control=Math.min(1,s.control+dt/current.seconds);

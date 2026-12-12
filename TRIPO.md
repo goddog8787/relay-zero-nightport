@@ -1,14 +1,25 @@
 # First Light · Neptune Vanguard
 
-The ten Tripo models supplied by the artist are used in the playable WebGL campaign. Each GLB contains quantized geometry and a base-color WebP. The two soldier normal maps load separately.
+The ten Tripo models supplied by the artist are used in the playable WebGL campaign. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
 
 | Model | Use |
 | --- | --- |
-| U.S. soldier and German soldier | Separate uniforms, procedural running and firing poses, and carried props anchored to two hand landmarks on each mesh. The near meshes use 11,500 and 10,800 triangles, and both distance meshes use 2,000. |
-| Higgins LCVP | Seven boats share the hull, with twelve passengers in two files on each boat. The bow opening fits an animated ramp. Rapier controls boat motion. |
+| U.S. soldier and German soldier | Separate uniforms, procedural running and firing poses, and carried props anchored to two hand landmarks on each mesh. The close-up meshes use 36,000 and 32,000 triangles with 2K base colour, the middle tier uses 11,500 and 10,800, and each distant mesh uses 2,000. |
+| Higgins LCVP | Seven boats share the hull, with twelve passengers in two files on each boat. The bow opening fits an animated ramp. Rapier controls the landing. Three further mission boats share the hull and have their own cargo, lights, flags, waves and scripted routes. |
 | M4 Sherman and Kübelwagen | The Sherman wreck supplies health, ammunition and a single flare. The damaged car is farther inland. |
 | M2 mortar | Scenery near the inland casemate. |
 | Concertina wire | Five sections lower when the engineer event opens the passage. |
 | Curved sandbags, dragon’s teeth and Czech hedgehogs | Repeated shore and ridge obstacles. |
 
 The original coastal FBX also provides details in assets/strand-props.glb. The Canvas compatibility renderer uses directional portraits and lightweight scenery.
+
+
+## Development notes for this revision
+
+The previous [build](https://github.com/goddog8787/relay-zero-nightport/tree/d0da009a39404e07412e99f6a2254398e6fb8114) already had the initial landing, ridge, settings, Tripo assets and Rapier integration. This revision adds the playable harbour sequence, opening signal, Veteran rules, high-detail character meshes, animated convoy, water reflections and end-of-run challenges. This is a revision comparison. The competition entry should also disclose any earlier foundation and its original creation date.
+
+The character meshes were rebuilt from the supplied Tripo exports. Auto and High stream the detailed models after the main infantry loads. Up to four or six close-up instances per side can be displayed, respectively. Fast uses the two lighter tiers. The WebGL renderer reuses the hull and cargo geometry, and the signal and arrival logic also works in Canvas. The standing and moving poses use procedural deformation. Boat guidance uses authored curves, and the foam and reflected lights are shader effects.
+
+[Compare the previous soldier mesh with the new close-up model](media/crew-comparison.webp)
+
+OpenAI Codex assisted with programming, model processing, materials, testing and documentation. The harbour actions, individual characters and mission events are fictional.

@@ -100,3 +100,8 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #layoutEditor #touchLayer{pointer-events:none}#layoutEditor .touch-control{cursor:grab}
 #layoutEditor .touch-control[data-selected=true]{outline:2px solid var(--gold);outline-offset:3px}
 #customize{margin-top:10px}
+#beamRing{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffdd94 var(--arc),#e3f7ef72 0);mask:radial-gradient(closest-side,transparent 84%,#000 89%);-webkit-mask:radial-gradient(closest-side,transparent 84%,#000 89%)}
+#honours{display:flex;gap:8px 15px;flex-wrap:wrap;font-size:clamp(11px,2.65vh,15px);color:#b0b7b1}
+#honours [data-earned=true]{color:var(--gold)}
+#marker{white-space:nowrap;pointer-events:none}
+#record{font:600 13px ui-monospace,monospace;color:var(--ink);margin:0 0 7px}

@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
 <link rel="preload" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=assault5">
+<link rel="stylesheet" href="./omaha.css?v=tide6">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -17,16 +17,17 @@
     <p class="eyebrow" data-t="titleDate">DOG GREEN · 6 JUNE 1944 · 06:30</p>
     <h1 id="name">FIRST<br><em>LIGHT.</em></h1>
     <h2 data-t="subtitle">NEPTUNE VANGUARD</h2>
-    <p class="intro" data-t="intro">The ramp is still up. Above the helmets, you can just see the ridge. Land with the 29th, signal your engineers at the wire and take the strongpoint before the next boats arrive.</p>
+    <p class="intro" data-t="intro">Land with the 29th, break through to the ridge and signal three boats into port. A cable crew aboard the second boat carries the only link inland.</p>
     <div class="actions"><button id="play" type="button" class="accent" data-t="play">Begin landing</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
-  <footer id="homeFoot"><span data-t="shortGame">Single-player chapter</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
+  <footer id="homeFoot"><span data-t="shortGame">Single player · 3–5 min</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
     <div class="mission"><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
     <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
     <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">NEPTUNE VANGUARD</b></div>
     <span id="ammo" hidden></span>
+    <div id="beamRing" hidden aria-hidden="true"></div>
     <div id="focus" aria-hidden="true"></div>
     <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
     <div id="spoken" aria-live="polite"></div>
@@ -66,6 +67,7 @@
       <label for="padding" data-t="padding">Extra joystick range</label><input id="padding" type="range" min="0" max="64" step="2" value="18">
       <label for="stickSize" data-t="stickSize">Joystick diameter</label><input id="stickSize" type="range" min="88" max="145" value="106">
       <label for="stickInset" data-t="stickInset">Joystick horizontal offset</label><input id="stickInset" type="range" min="0" max="16" value="7">
+      <label for="veteran" data-t="veteran">Veteran · next run</label><input id="veteran" type="checkbox">
       <label for="night" data-t="night">Moonlit lighting</label><input id="night" type="checkbox">
       <label for="motion" data-t="motion">Reduce camera shake</label><input id="motion" type="checkbox">
     </div>
@@ -84,7 +86,7 @@
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
     <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd></dl>
-    <p data-t="controlHelp">Collect supplies by the Sherman and drive back two beach guards. Signal the engineers, defeat two ridge guards and reach the flag. On touchscreens, tap Aim to toggle and drag on Fire to look.</p>
+    <p data-t="controlHelp">Take the ridge, then reach the pier to guide three landing craft. Face the flashing boat and hold E or Signal to reply. Light the buoys, reconnect the cable and defend the pier. Earn stars by answering the lead boat, guiding each craft for 70% of its guidance time and finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="paused" aria-labelledby="pauseTitle">
@@ -106,6 +108,8 @@
     <p class="eyebrow" data-t="endTag">ALLIED VICTORY</p>
     <h2 id="resultTitle" data-t="ending">The ridge is ours.</h2>
     <p id="endingText"></p>
+    <div id="record" hidden></div>
+    <div id="honours" hidden></div>
     <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b id="resultShots"></b><span data-t="shotsFired">SHOTS FIRED</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
     <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
   </dialog>
@@ -113,35 +117,37 @@
 <script type="importmap">
 {
   "imports": {
-    "./touch-layout.js": "./touch-layout.js?v=assault5",
-    "./beach-fallback.js": "./beach-fallback.js?v=assault5",
-    "./beach-props.js": "./beach-props.js?v=assault5",
-    "./tripo-models.js": "./tripo-models.js?v=assault5",
-    "./terrain.js": "./terrain.js?v=assault5",
-    "./battlefield.js": "./battlefield.js?v=assault5",
-    "./beach.js": "./beach.js?v=assault5",
-    "./campaign.js": "./campaign.js?v=assault5",
-    "./carried-prop.js": "./carried-prop.js?v=assault5",
-    "./crossing-audio.js": "./crossing-audio.js?v=assault5",
-    "./crossing.js": "./crossing.js?v=assault5",
-    "./flotation.js": "./flotation.js?v=assault5",
-    "./garrison.js": "./garrison.js?v=assault5",
-    "./gyro.js": "./gyro.js?v=assault5",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=assault5",
-    "./harbor-layout.js": "./harbor-layout.js?v=assault5",
-    "./harbor-render.js": "./harbor-render.js?v=assault5",
-    "./infantry.js": "./infantry.js?v=assault5",
-    "./launch-canvas.js": "./launch-canvas.js?v=assault5",
-    "./launch-render.js": "./launch-render.js?v=assault5",
-    "./littoral.js": "./littoral.js?v=assault5",
-    "./mission.js": "./mission.js?v=assault5",
-    "./omaha-text.js": "./omaha-text.js?v=assault5",
-    "./physics.js": "./physics.js?v=assault5",
-    "./strand-canvas.js": "./strand-canvas.js?v=assault5",
-    "./strand-render.js": "./strand-render.js?v=assault5"
+    "./touch-layout.js": "./touch-layout.js?v=tide6",
+    "./beach-fallback.js": "./beach-fallback.js?v=tide6",
+    "./beach-props.js": "./beach-props.js?v=tide6",
+    "./tripo-models.js": "./tripo-models.js?v=tide6",
+    "./terrain.js": "./terrain.js?v=tide6",
+    "./battlefield.js": "./battlefield.js?v=tide6",
+    "./beach.js": "./beach.js?v=tide6",
+    "./convoy.js": "./convoy.js?v=tide6",
+    "./harbor-lights.js": "./harbor-lights.js?v=tide6",
+    "./campaign.js": "./campaign.js?v=tide6",
+    "./carried-prop.js": "./carried-prop.js?v=tide6",
+    "./crossing-audio.js": "./crossing-audio.js?v=tide6",
+    "./crossing.js": "./crossing.js?v=tide6",
+    "./flotation.js": "./flotation.js?v=tide6",
+    "./garrison.js": "./garrison.js?v=tide6",
+    "./gyro.js": "./gyro.js?v=tide6",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=tide6",
+    "./harbor-layout.js": "./harbor-layout.js?v=tide6",
+    "./harbor-render.js": "./harbor-render.js?v=tide6",
+    "./infantry.js": "./infantry.js?v=tide6",
+    "./launch-canvas.js": "./launch-canvas.js?v=tide6",
+    "./launch-render.js": "./launch-render.js?v=tide6",
+    "./littoral.js": "./littoral.js?v=tide6",
+    "./mission.js": "./mission.js?v=tide6",
+    "./omaha-text.js": "./omaha-text.js?v=tide6",
+    "./physics.js": "./physics.js?v=tide6",
+    "./strand-canvas.js": "./strand-canvas.js?v=tide6",
+    "./strand-render.js": "./strand-render.js?v=tide6"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=assault5"></script>
+<script type="module" src="./campaign.js?v=tide6"></script>
 </body>
 </html>

@@ -77,3 +77,82 @@ const first=positions[0];
 shoreParty.x=first.x;shoreParty.z=first.z;
 const beside=squadAdvance(shoreParty,0,0,{x:0,z:0});
 assert.ok(Math.hypot(beside.x-shoreParty.x,beside.z-shoreParty.z)>1.14,'Crossing an ally should keep the camera clear');
+
+const tender=Object.assign(onBeach(),{phase:'quay',x:20,z:4});
+step(tender,1/60,input);
+assert.equal(tender.phase,'convoy');
+simulate(tender,30);
+assert.equal(tender.convoy.task,'reply');
+assert.ok(tender.convoy.progress<=.23,'The boat waits for the player signal');
+assert.equal(tender.delivered,0);
+const before=Object.assign(onBeach(),{time:899.99});
+assert.ok(step(before,.02,input).includes('complete'));
+assert.equal(before.expired,true);
+assert.equal(before.time,900);
+const after=Object.assign(onBeach(),{phase:'won',time:899.99});
+step(after,.02,input);
+assert.equal(after.expired,false);
+console.log('Harbour entry, signal hold and both tide-window endings passed.');
+
+import {shoreGoal,ridgeGoal,shoreCount,ridgeCount} from '../mission.js';
+import {advanceConvoy,openConvoy,quayGuard,harborTarget} from '../convoy.js';
+const veteran=createMission(true);
+assert.equal(shoreGoal(veteran),4);
+assert.equal(ridgeGoal(veteran),3);
+for(const id of [0,1,2,3,12,13,14])veteran.defeated[id]=40;
+assert.equal(shoreCount(veteran),4);
+assert.equal(ridgeCount(veteran),3);
+
+const radio=Object.assign(createMission(),{x:20,z:4});
+openConvoy(radio);
+const chain=radio.convoy;
+function signalFor(seconds,act=true){
+  for(let i=0;i<seconds*60;i++){
+    const target=harborTarget(radio);
+    const yaw=Math.atan2(target.x-radio.x,target.z-radio.z);
+    advanceConvoy(radio,1/60,{act,yaw,pitch:0},[]);
+  }
+}
+function reachTarget(){
+  const p=harborTarget(radio);radio.x=p.x;radio.z=p.z;
+}
+signalFor(.3);signalFor(.1,false);
+assert.equal(chain.lock,0);
+signalFor(.7);
+assert.ok(quayGuard(radio,18)&&!quayGuard(radio,19));
+radio.defeated[18]=30;signalFor(.05);
+reachTarget();signalFor(1);
+assert.equal(chain.task,'guide');
+chain.progress=.6;signalFor(.04);
+assert.equal(harborTarget(radio).label,'blueBuoy');
+signalFor(.6);
+assert.equal(harborTarget(radio).label,'amberBuoy');
+signalFor(.6);
+assert.equal(chain.task,'guide');
+chain.progress=.999;signalFor(.1);
+signalFor(.7);
+radio.defeated[19]=radio.defeated[20]=50;signalFor(.05);
+assert.equal(chain.task,'pickup');
+signalFor(1);
+assert.equal(chain.task,'pickup','Cannot pick up the cable at a distance');
+reachTarget();signalFor(.7);
+assert.equal(chain.task,'connect');
+radio.z=-6;signalFor(.1,false);
+assert.equal(chain.cable,.5);
+reachTarget();signalFor(1);
+assert.equal(chain.cable,1);
+chain.progress=.6;signalFor(.05);
+assert.equal(chain.task,'trim');
+reachTarget();signalFor(.9);chain.progress=.999;signalFor(.1);
+signalFor(.7);
+assert.ok(quayGuard(radio,21)&&!quayGuard(radio,22));
+radio.defeated[21]=80;signalFor(.05);
+reachTarget();signalFor(.9);
+chain.progress=.6;signalFor(.04);
+assert.ok(quayGuard(radio,22)&&quayGuard(radio,23));
+radio.defeated[22]=radio.defeated[23]=95;signalFor(.05);
+reachTarget();signalFor(.9);
+chain.progress=.999;signalFor(.1);
+assert.equal(radio.phase,'won');
+assert.equal(radio.delivered,3);
+console.log('Veteran objectives, signal interruption, both buoys, cable, counter-wave and victory passed.');

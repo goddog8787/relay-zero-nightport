@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
+import {passages,vessel} from './convoy.js';
 import {fleet,boatPose} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
@@ -41,8 +42,10 @@ export function buildCoast(scene,ready){
   const cloud=imageMap('cloudbank.webp',true,true),sand=imageMap('strand.webp',true);
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
   const lace=imageMap('lace.webp',false,true);
+  const signalColors=passages.map(leg=>new T.Color(leg.color));
   const shared={moonlit:{value:0},foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
-    field:{value:noise},clock:{value:0},launches:{value:fleet.map(()=>new T.Vector4())}};
+    field:{value:noise},clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
+    lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},launches:{value:fleet.map(()=>new T.Vector4())}};
   const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
     uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
     fragmentShader:`varying vec3 wp;${atmosphere}
@@ -83,6 +86,12 @@ export function buildCoast(scene,ready){
       diffuseColor.rgb*=1.+nearDetail*(.20*fine+.041*ridges)*(1.-.78*pools);
       diffuseColor.rgb*=mix(grit,gravel,.28)*mix(vec3(.96,.97,1.0),vec3(.38,.47,.54),wet)*(.84+.37*basin);
     `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec2 grains=texture2D(field,bp*.87).gb-.5;
+      vec2 ripple=vec2(grains.x,grains.y+.32*ridges)*(.38-.24*wet)*nearDetail;
+      normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(1.-pools));
+    `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
       '#include <roughnessmap_fragment>\nroughnessFactor=mix(.94,.13,max(wet*.74,pools));');
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -112,7 +121,8 @@ export function buildCoast(scene,ready){
       wp.y=.10+shoal*(.22*sin(wp.z*.57-wp.x*.16-clock*1.9)+.12*sin(-wp.x*.62-wp.z*.24+clock*1.48)+.064*cos(wp.z*.93-wp.x*.43-clock*2.32));
       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
     }`,
-    fragmentShader:`varying vec3 wp;uniform float clock;uniform sampler2D field;uniform vec4 launches[7];uniform sampler2D foamMap;
+    fragmentShader:`varying vec3 wp;uniform float clock;uniform sampler2D field;uniform vec4 launches[7];
+    uniform vec4 arriving[3];uniform vec4 lanterns[3];uniform int boatCount;uniform sampler2D foamMap;
     ${atmosphere}
     void main(){
       vec2 p=wp.xz;float t=clock;float d=shoreLine(p.x)-p.y;
@@ -142,7 +152,29 @@ export function buildCoast(scene,ready){
         float edge=abs(across-(1.48+max(0.,aft+2.2)*.185));
         wake=max(wake,(1.-smoothstep(.05,1.1,edge))*smoothstep(-4.6,-1.7,aft)*(1.-smoothstep(4.,23.,aft)));
       }
-      col*=1.-.49*hullShade;
+      vec3 glimmer=vec3(0.);
+      float churn=0.;
+      for(int i=0;i<3;i++){
+        if(i>=boatCount)break;
+        vec2 rel=p-arriving[i].xy,dir=arriving[i].zw;
+        vec2 starboard=vec2(dir.y,-dir.x);
+        float across=abs(dot(rel,starboard)),aft=-dot(rel,dir);
+        hullShade=max(hullShade,(1.-smoothstep(1.2,4.5,across))*(1.-smoothstep(3.7,7.,abs(aft))));
+        float edge=abs(across-(1.9+.235*max(0.,aft+2.5))+.7*(macro.r-.5));
+        float V=(1.-smoothstep(.1,1.65,edge))*smoothstep(-4.7,-2.3,aft);
+        float trail=(1.-smoothstep(1.7,4.5,across))*smoothstep(2.5,6.,aft);
+        churn=max(churn,(V+trail*.75)*(1.-smoothstep(4.,23.,aft))*lanterns[i].w);
+        vec2 lightToEye=cameraPosition.xz-arriving[i].xy;
+        float L=max(length(lightToEye),.1);
+        vec2 unit=lightToEye/L;
+        vec2 toLamp=rel+2.4*dir-.76*starboard;
+        float perp=abs(dot(toLamp,vec2(unit.y,-unit.x))+n.x*2.3);
+        float segment=dot(toLamp,unit);
+        float reflection=smoothstep(-1.,.8,segment)*(1.-smoothstep(.42*L,.95*L,segment));
+        float shine=smoothstep(.35,.77,macro.r+detail.y*.5);
+        glimmer+=lanterns[i].rgb*reflection*shine*(1.-smoothstep(.1,1.45,perp));
+      }
+      col*=1.-.54*hullShade;
       float band=.5+.5*sin(phase);
       float lace=texture2D(field,p*.28+vec2(t*.004,-t*.017)).r;
       float strands=texture2D(foamMap,p*vec2(.21,.34)+vec2(t*.012,-t*.028)+macro.gb*.06).r;
@@ -151,9 +183,10 @@ export function buildCoast(scene,ready){
       float patches=smoothstep(.39,.68,macro.r+.13*sin(p.x*.29+p.y*.16));
       float foam=clamp((breaker*(.28+patches)+rim)*(.08+strands*1.83+lace*.21),0.,1.);
       foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
+      foam=max(foam,min(1.,churn*(.17+strands*1.75+.34*lace)));
       col=mix(col,vec3(.83,.87,.86),foam);
       col=mix(col,vec3(.38,.46,.49),smoothstep(85.,390.,viewDist)*.68);
-      col=mix(col,col*vec3(.18,.25,.40),moonlit);gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
+      col=mix(col,col*vec3(.18,.25,.40),moonlit)+glimmer*mix(.33,.88,moonlit);gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
       ${outputChunks}
     }`});
   const water=new T.Mesh(oceanGeo,waterMat);water.renderOrder=1;scene.add(water);
@@ -177,6 +210,13 @@ export function buildCoast(scene,ready){
     if(alive)ready();
   });
   return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
+    shared.boatCount.value=state.convoy?state.convoy.index+1:0;
+    for(let i=0;i<shared.boatCount.value;i++){
+      const b=vessel(state,i),current=i===state.convoy.index&&state.phase==='convoy';
+      shared.arriving.value[i].set(-b.x,b.z,-Math.sin(b.yaw),Math.cos(b.yaw));
+      const tint=signalColors[i],k=current?(state.convoy.guiding?1.15:.64+.29*Math.sin(state.time*5.8)):.4;
+      shared.lanterns.value[i].set(tint.r*k,tint.g*k,tint.b*k,current?Math.min(1,(1-state.convoy.progress)*12):0);
+    }
     for(const craft of fleet){
       const p=boatPose(craft,state.time,state);
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));

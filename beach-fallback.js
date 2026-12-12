@@ -1,3 +1,4 @@
+import {vessel,passages,activeLamp,buoys,reel} from './convoy.js';
 import {appendLaunches} from './launch-canvas.js';
 import {canvasCoast} from './strand-canvas.js';
 import {appendHarbor} from './harbor-canvas.js';
@@ -54,9 +55,25 @@ export function createCanvas(container){
     function item(x,y,z,width,height,depth,color){submit({x,y,z,w:width,h:height,d:depth,color});}
     appendHarbor(cam,state,w,h,draw,item);
     appendLaunches(cam,state,w,h,draw);
+    if(state.convoy){
+      buoys.forEach((b,i)=>{
+        item(b.x,.85,b.z,1,1.7,1,'#465763');
+        item(b.x,1.96,b.z,.78,.72,.78,i?'#ffbc53':'#56d9ff');
+      });
+      if(state.convoy.index>0)item(18.45,2.23,reel.z,1.1,1.2,1.1,'#957356');
+      const l=state.convoy.cable*20;
+      if(l>0)item(18.45,1.71,reel.z+l/2,.1,.1,l,'#202527');
+    }
+    if(state.convoy)for(let i=0;i<=state.convoy.index;i++){
+      const boat=vessel(state,i),mark='#'+passages[i].color.toString(16);
+      item(boat.x,.62,boat.z,3.7,1.3,8.5,'#596764');
+      item(boat.x-.7,1.8,boat.z-2,.1,3,.1,'#625440');
+      item(boat.x-1.1,2.9,boat.z-2,.95,.55,.1,mark);
+      if(i===state.convoy.index){const l=activeLamp(state.convoy);item(21.85,2.55,l.lightZ,.23,1.8,.23,'#'+l.color.toString(16));}
+    }
     draw.sort((a,b)=>b.d-a.d);
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
-    if(['wall','gate','head'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
+    if(['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
       const rise=cam.quiet?0:Math.max(0,1-(state.time-state.flashAt)/.14)*h*.018;
       c.drawImage(prop,w/2+h*(.195-.16*(state.aim??0)),h*.475+rise+(state.reloadUntil?h*.09:0),h*.805,h*.525);
       if(state.time-state.flashAt<.06){c.fillStyle='#ffce8a';c.beginPath();c.arc(w/2+h*.14,h*.59,Math.max(2,h*.012),0,Math.PI*2);c.fill();}

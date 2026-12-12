@@ -288,7 +288,7 @@ export function createHarbor(scene) {
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;
     wheel.rotation.z=(s.phase==='gate'?s.control:raised)*Math.PI*6;
-    const win=s.phase==='won'||s.phase==='done';
+    const win=Number.isFinite(s.retreatAt);
     const raising=win?.58+.42*ease((s.time-s.retreatAt)/2.9):s.phase==='head'?s.control*.58:0;
     flag.visible=raising>.012;
     flag.position.copy(coord(flagPos[0],flagPos[1]+.67+raising*4.19,flagPos[2]));
