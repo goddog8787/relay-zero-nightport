@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {fleet,boatPose,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
+import {deckY,hinge,rampLength,rampAngle,fleet,boatPose,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
 
 import {surfaceGLSL} from './swell.js';
 import {beachSurface} from './mission.js';
@@ -65,9 +65,22 @@ function hullModel(){
   const model=new T.Group();
   batches.forEach((geos,i)=>{if(!geos.length)return;const g=mergeGeometries(geos);
     geos.forEach(v=>v.dispose());const mesh=new T.Mesh(g,materials[i]);mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);});
-  const ramp=new T.Group();ramp.position.set(0,.21,4.44);
-  const panel=new T.Mesh(box,materials[0]);panel.scale.set(3.43,1.28,.16);panel.position.y=.64;ramp.add(panel);
-  const ribs=Array.from({length:5},(_,i)=>box.clone().scale(3.32,.036,.055).translate(0,i*.237+.14,-.093));
+  // The deck remains in place when streaming swaps the proxy for the Tripo shell.
+  const sole=[box.clone().scale(2.96,.11,6.35).translate(0,deckY-.094,1.265)];
+  for(let i=0;i<12;i++)sole.push(box.clone().scale(.242,.054,6.35).translate((i-5.5)*.246,deckY-.027,1.265));
+  const boards=new T.Mesh(mergeGeometries(sole),materials[1]);boards.name='Sole';boards.receiveShadow=true;
+  model.add(boards);sole.forEach(g=>g.dispose());
+  const sides=[];
+  for(const side of [-1,1]){
+    sides.push(box.clone().scale(.105,.76,6.35).translate(side*1.485,.815,1.265));
+    sides.push(box.clone().scale(.14,.045,6.35).translate(side*1.485,1.21,1.265));
+    for(let j=0;j<7;j++)sides.push(box.clone().scale(.075,.52,.085).translate(side*1.4,.93,j-1.72));
+  }
+  const rails=new T.Mesh(mergeGeometries(sides),materials[0]);rails.name='Rails';rails.receiveShadow=rails.castShadow=true;
+  model.add(rails);sides.forEach(g=>g.dispose());
+  const ramp=new T.Group();ramp.position.set(0,deckY,hinge);
+  const panel=new T.Mesh(box,materials[0]);panel.scale.set(2.86,rampLength,.16);panel.position.y=rampLength/2;ramp.add(panel);
+  const ribs=Array.from({length:5},(_,i)=>box.clone().scale(2.8,.036,.055).translate(0,i*.237+.14,-.093));
   ramp.add(new T.Mesh(mergeGeometries(ribs),materials[2]));ribs.forEach(g=>g.dispose());
   panel.castShadow=panel.receiveShadow=true;model.add(ramp);ramp.name='ramp';
   bolt.dispose();return model;
@@ -180,7 +193,7 @@ export function createLaunches(scene,ready){
     }
     g.setAttribute('position',new T.BufferAttribute(xyz,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
     boats.forEach(b=>{
-      for(const child of b.timber.children)child.visible=child===b.ramp;
+      for(const child of b.timber.children)child.visible=child===b.ramp||child.name==="Sole"||child.name==="Rails";
       const mesh=new T.Mesh(g,shell.material);mesh.name='Tripo LCVP';mesh.castShadow=mesh.receiveShadow=true;
       b.timber.add(mesh);
     });
@@ -197,7 +210,7 @@ export function createLaunches(scene,ready){
       const p=boatPose(fleet[id],time,state);
       root.position.set(-p.x,p.y,p.z);
       root.rotation.set(p.pitch,-p.yaw,-p.roll,'YXZ');
-      ramp.rotation.x=1.50*ease((time-18.4+id*.24)/3.3);
+      ramp.rotation.x=rampAngle(id,time);
       crew.visible=!infantry.ready;
       for(let i=0;i<passengers.length;i++){
         const seat=passengers[i],local=passengerPose(id,i,time);
@@ -212,7 +225,7 @@ export function createLaunches(scene,ready){
           const turn=seat.turn-.37*aisle+glance*(.8+.2*Math.sin(time*.63+i))*(1-ease((time-14)/5));
           infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,-p.roll*(1-local.off)+local.fall*.13,
             p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.33),time*6.3+i,
-            march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17,false,march?.firing??0);
+            march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17,false,march?.firing??0,march?0:1-local.off);
           continue;
         }
         const angle=Math.atan2(camera.position.x-root.position.x+local.x,camera.position.z-root.position.z-local.z)+p.yaw;

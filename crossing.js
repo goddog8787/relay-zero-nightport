@@ -27,7 +27,7 @@ export function deckPoint(p,x,y,z){
 export function passengerEye(state,reduced){
   const p=boatPose(fleet[0],state.time,state);
   const exit=ease((state.time-20.2)/2.8);
-  const a=deckPoint(p,0,1.90-.07*exit,-1.18+exit*6.75);
+  const a=deckPoint(p,0,deckY+1.63-.20*exit,-1.18+exit*6.75);
   return {...a,roll:reduced?0:p.roll*.60*(1-exit),pitch:reduced?0:-p.pitch*.55*(1-exit)};
 }
 export const passengers=[];
@@ -42,23 +42,37 @@ export function collapseTime(id,index){
   if(id===3&&index===9)return 15.9;
   return Infinity;
 }
+const blocked=fleet.map(({id})=>passengers.filter(s=>Number.isFinite(collapseTime(id,s.seed))));
 export function passengerPose(id,index,t){
   const seat=passengers[index],fall=ease((t-collapseTime(id,index))/.67);
   const tension=ease((t-8.6-id*.17)/.25)*(1-ease((t-13.5-id*.22)/2.8));
   const bend=fall*.95+(1-fall)*(tension*(.09+.09*Math.cos(index))+.025*Math.sin(t*2.1+index));
-  const clear=Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-19.35-(3-seat.z)*.44-id*.14);
-  const distance=Math.min(clear*(1.32+.13*Math.cos(index)),16-seat.z+3.1*Math.sin(index*2.7));
-  const z=seat.z+fall*.24+distance,off=ease((z-4.55)/1.2);
+  const clear=Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.12-id*.10);
+  const distance=Math.min(clear*1.67,16-seat.z+3.1*Math.sin(index*2.7));
+  const z=seat.z+fall*.24+distance,off=ease((z-rampEnd)/1.05);
   const walk=Math.sin(distance*5.5)*Math.min(1,distance)*Math.min(1,Math.max(0,16-seat.z+3.1*Math.sin(index*2.7)-distance));
-  return {x:seat.x+fall*.045+off*(seat.x*1.4+Math.sin(index*2.2)*1.5),
+  let bypass=0;
+  if(clear>0)for(const obstacle of blocked[id]){
+    if(obstacle.x===seat.x&&obstacle.z>seat.z){
+      const near=1-ease((Math.abs(z-obstacle.z-.24)-.35)/.88);
+      bypass=Math.max(bypass,near*ease(distance/.49));
+    }
+  }
+  return {x:seat.x+Math.sign(seat.x)*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:seat.height*(1-bend*.57),lean:fall*.96+Math.sin(t*1.65+index)*.035+walk*.04,
     lift:.035*Math.abs(walk),off,walk,fall,bend};
 }
-// Deck heights sampled from the rendered LCVP along both passenger files.
-const deckProfile=[[0.22, 0.5, 0.5, 0.5, 0.5, 0.49, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21, 0.21], [0.23, 0.23, 0.23, 0.23, 0.23, 0.23, 0.23, 0.23, 0.25, 0.24, 0.24, 0.24, 0.23, 0.23, 0.23, 0.22, 0.22, 0.22, 0.22, 0.61, 0.61, 0.61, 0.61, 0.6, 0.6]];
+
+// A continuous raised sole clears the asymmetrical seats in the imported hull.
+export const deckY=.67,hinge=4.44,rampLength=1.28,rampEnd=hinge+rampLength;
+export function rampAngle(id,t){return Math.PI*.5*ease((t-18.4+id*.24)/2.05);}
 export function passengerFoot(pose,person,beach){
-  const row=deckProfile[person.x>0?1:0],u=Math.max(0,Math.min(row.length-1,(person.z+1.4)/.24)),i=Math.floor(u);
-  const start=row[i]+((row[i+1]??row[i])-row[i])*(u-i);
-  const deck=deckPoint(pose,person.x,start,person.z);
-  return start+person.lift+person.off*(beach(deck.x,deck.z)-deck.y);
+  const h=deckY+.082*ease((person.z-hinge+.13)/.17);
+  if(person.off===0)return h+person.lift;
+  const deck=deckPoint(pose,person.x,h,person.z);
+  const vertical=Math.max(.75,Math.cos(pose.pitch)*Math.cos(pose.roll));
+  // A vertical correction on a tilted ship also shifts the world-space sample.
+  const estimate=h+(beach(deck.x,deck.z)-deck.y)/vertical;
+  const landing=deckPoint(pose,person.x,estimate,person.z);
+  return h+person.lift+person.off*(beach(landing.x,landing.z)-deck.y)/vertical;
 }

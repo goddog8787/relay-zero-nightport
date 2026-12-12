@@ -4,7 +4,7 @@ import {surfaceGLSL} from './swell.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {passages,vessel} from './convoy.js';
-import {fleet,boatPose} from './crossing.js';
+import {fleet,boatPose,waveHeight} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
@@ -76,7 +76,7 @@ export function buildCoast(scene,ready){
   const signalColors=passages.map(leg=>new T.Color(leg.color));
   const shared={moonlit:{value:0},foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
     wader:{value:new T.Vector3()},field:{value:noise},clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
-    lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},launches:{value:fleet.map(()=>new T.Vector4())}};
+    lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},hullTilt:{value:[...fleet,...passages].map(()=>new T.Vector4())},launches:{value:fleet.map(()=>new T.Vector4())}};
   const spray=createSpray(scene,shared);
   const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
     uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
@@ -164,9 +164,23 @@ export function buildCoast(scene,ready){
       wp.y=max(wp.y,rock+.035);
       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
     }`,
-    fragmentShader:`varying float waterDepth;varying vec3 wp;varying vec2 slope;uniform float clock;uniform vec3 wader;uniform sampler2D field;uniform vec4 launches[7];
+    fragmentShader:`varying float waterDepth;varying vec3 wp;varying vec2 slope;uniform float clock;uniform vec3 wader;uniform sampler2D field;uniform vec4 launches[7],hullTilt[10];
     uniform vec4 arriving[3];uniform vec4 lanterns[3];uniform int boatCount;uniform sampler2D foamMap;
     ${atmosphere}
+    bool inHull(float side,float aft,vec4 tilt){
+        // Undo the launch yaw, pitch and roll in render coordinates.
+        // Only cull water inside the hull. Keep wave crests outside the rail.
+        if(abs(side)<2.4&&abs(aft)<6.4){
+          float dy=wp.y-tilt.x;
+          float fore=-aft*tilt.z-dy*tilt.y;
+          float up=dy*tilt.z-aft*tilt.y;
+          float lateral=side;
+          float localX=(lateral-up*tilt.w)*inversesqrt(1.+tilt.w*tilt.w);
+          float halfWidth=1.49-.30*smoothstep(4.42,5.65,abs(fore));
+          return abs(localX)<halfWidth&&fore> -4.05&&fore<5.63;
+        }
+      return false;
+    }
     void main(){
       vec2 p=wp.xz;float t=clock;float d=shoreLine(p.x)-p.y;
       vec3 macro=texture2D(field,p*.056+vec2(t*.004,-t*.011)).rgb;
@@ -205,6 +219,7 @@ export function buildCoast(scene,ready){
         vec2 rel=p-launches[i].xy;
         float across=abs(dot(rel,vec2(launches[i].w,-launches[i].z)));
         float aft=-dot(rel,launches[i].zw);
+        if(inHull(dot(rel,vec2(launches[i].w,-launches[i].z)),aft,hullTilt[i]))discard;
         hullShade=max(hullShade,(1.-smoothstep(1.,4.7,across))*(1.-smoothstep(3.,7.5,abs(aft))));
         vec2 groundRay=rel-offset;
         float hullWidth=abs(dot(groundRay,vec2(launches[i].w,-launches[i].z)));
@@ -220,6 +235,7 @@ export function buildCoast(scene,ready){
         vec2 rel=p-arriving[i].xy,dir=arriving[i].zw;
         vec2 starboard=vec2(dir.y,-dir.x);
         float across=abs(dot(rel,starboard)),aft=-dot(rel,dir);
+        if(inHull(dot(rel,starboard),aft,hullTilt[7+i]))discard;
         hullShade=max(hullShade,(1.-smoothstep(1.2,4.5,across))*(1.-smoothstep(3.7,7.,abs(aft))));
         float edge=abs(across-(1.9+.235*max(0.,aft+2.5))+.7*(macro.r-.5));
         float V=(1.-smoothstep(.1,1.65,edge))*smoothstep(-4.7,-2.3,aft);
@@ -316,12 +332,15 @@ export function buildCoast(scene,ready){
     shared.boatCount.value=state.convoy?state.convoy.index+1:0;
     for(let i=0;i<shared.boatCount.value;i++){
       const b=vessel(state,i),current=i===state.convoy.index&&state.phase==='convoy';
+      const pitch=.035*Math.cos(state.time*1.7+i);
+      shared.hullTilt.value[7+i].set(waveHeight(b.x,b.z,state.time),Math.sin(pitch),Math.cos(pitch),-Math.tan(.057*Math.sin(state.time*1.33+i)));
       shared.arriving.value[i].set(-b.x,b.z,-Math.sin(b.yaw),Math.cos(b.yaw));
       const tint=signalColors[i],k=current?(state.convoy.guiding?1.15:.64+.29*Math.sin(state.time*5.8)):.4;
       shared.lanterns.value[i].set(tint.r*k,tint.g*k,tint.b*k,current?Math.min(1,(1-state.convoy.progress)*12):0);
     }
     for(const craft of fleet){
       const p=boatPose(craft,state.time,state);
+      shared.hullTilt.value[craft.id].set(p.y,Math.sin(p.pitch),Math.cos(p.pitch),Math.tan(p.roll));
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
     }},
     dispose(){

@@ -36,7 +36,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   float nod=(sleeve<0.?-.21:-.065)+.027*sin(movement.x*.38);
   v.yz=collar+bend(nod*neck)*(v.yz-collar);
   v.xz=bend(neck*movement.w)*v.xz;
-  if(!normalOnly)v.y+=.017*abs(cos(movement.x))*movement.y-.045*movement.z;
+  if(!normalOnly)v.y+=(.017*abs(cos(movement.x))*movement.y-.045*movement.z)*smoothstep(.09,.45,position.y);
   return v;
 }`;
 export function animateShader(material,portrait=false){
@@ -171,7 +171,7 @@ export function createInfantry(scene,ready) {
       shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       bounds.center.set(-x,y+height*.55,z);
@@ -203,7 +203,7 @@ export function createInfantry(scene,ready) {
       grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.012;
       grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
       // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
-      grip.scale.setScalar(german?1:.74+.26*T.MathUtils.smoothstep(distance,1.2,5));
+      grip.scale.setScalar(german?1:1-.28*aboard);
       grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
       for(const prop of equipment)prop.setMatrixAt(prop.count++,propMatrix);
       const value=.84+.18*(.5+.5*Math.cos(seed*3.4));

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {passages,vessel,activeLamp,buoys,reel} from './convoy.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {waveHeight} from './crossing.js';
+import {waveHeight,deckY} from './crossing.js';
 
 export function harborLights(scene,template){
   const group=new T.Group();group.name='Second wave';group.visible=false;scene.add(group);
@@ -66,11 +66,11 @@ export function harborLights(scene,template){
     for(let n=0;n<6;n++){
       const x=n%2?.81:-.81,z=-.9+Math.floor(n/2)*1.25;
       if(j===1){
-        const obj=mesh(body,drum,steel,x,.77,z);obj.rotation.z=Math.PI/2;
-        for(const off of [-.39,.39]){const end=mesh(body,drum,timber,x+off,.77,z,1.18,.10,1.18);end.rotation.z=Math.PI/2;}
+        const obj=mesh(body,drum,steel,x,deckY+.52,z);obj.rotation.z=Math.PI/2;
+        for(const off of [-.39,.39]){const end=mesh(body,drum,timber,x+off,deckY+.52,z,1.18,.10,1.18);end.rotation.z=Math.PI/2;}
       }else{
-        mesh(body,box,j===0?canvas:timber,x,.64,z,.99,.63,.89);
-        for(const off of [-.31,.31])mesh(body,box,rope,x+off,.65,z,.052,.66,.92);
+        mesh(body,box,j===0?canvas:timber,x,deckY+.315,z,.99,.63,.89);
+        for(const off of [-.31,.31])mesh(body,box,rope,x+off,deckY+.325,z,.052,.66,.92);
       }
     }
     const blink=halo(body,leg.color,.76,3.24,-2.4,5);
