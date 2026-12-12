@@ -1,3 +1,6 @@
+import {schedule} from './jobs.js';
+import {createSpray} from './spray.js';
+import {surfaceGLSL} from './swell.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {passages,vessel} from './convoy.js';
@@ -18,13 +21,14 @@ const atmosphere=`
   uniform vec3 sunDir;uniform float moonlit;
   vec3 cloudLight(vec3 d){
     float h=max(.0,d.y);
-    vec2 uv=d.xz/(.48+h)*.48+vec2(.36,.41);
-    vec3 cloud=texture2D(cloudMap,uv).rgb;
-    float luma=dot(cloud,vec3(.24,.66,.10));
-    vec3 sky=mix(vec3(.50,.57,.61),cloud*(.74+.52*luma),smoothstep(0.,.31,h));
-    float facing=max(dot(d,sunDir),0.);
-    if(moonlit>.5)return sky*vec3(.10,.15,.24)+vec3(.62,.73,.89)*smoothstep(.9989,.9997,facing);
-    return sky+vec3(.83,.64,.38)*pow(facing,19.)+vec3(2.1,1.85,1.5)*smoothstep(.995,.9995,facing);
+    vec2 uv=d.xz/(1.+h)*.49+.5;
+    vec3 sky=texture2D(cloudMap,uv).rgb;
+    float facing=clamp(dot(d,sunDir),0.,1.);
+    float bloom=1./(1.+255.*(1.-facing));
+    float core=smoothstep(.99980,.999946,facing);
+    if(moonlit>.5)return sky*vec3(.101,.157,.26)+vec3(.44,.61,.87)*(.42*bloom+1.65*core);
+    vec3 solar=vec3(1.,.664,.325);
+    return sky*vec3(1.05,.965,.878)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
 `;
@@ -39,20 +43,22 @@ const outputChunks=`
 `;
 
 export function buildCoast(scene,ready){
-  const cloud=imageMap('cloudbank.webp',true,true),sand=imageMap('strand.webp',true);
+  const cloud=imageMap('dawn.webp',true,true),sand=imageMap('strand.webp',true);
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
   const lace=imageMap('lace.webp',false,true);
+  cloud.anisotropy=1;noise.anisotropy=2;lace.anisotropy=2;
   const signalColors=passages.map(leg=>new T.Color(leg.color));
   const shared={moonlit:{value:0},foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
-    field:{value:noise},clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
+    wader:{value:new T.Vector3()},field:{value:noise},clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
     lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},launches:{value:fleet.map(()=>new T.Vector4())}};
+  const spray=createSpray(scene,shared);
   const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
     uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
     fragmentShader:`varying vec3 wp;${atmosphere}
     void main(){gl_FragColor=vec4(cloudLight(normalize(wp-cameraPosition)),1.);
     ${outputChunks}
     }`}));
-  sky.renderOrder=-2;scene.add(sky);
+  sky.renderOrder=3;scene.add(sky);
 
   const seabed=new T.PlaneGeometry(840,260,210,100);
   seabed.rotateX(-Math.PI/2);
@@ -105,50 +111,69 @@ export function buildCoast(scene,ready){
   };
   const beach=new T.Mesh(seabed,landMat);beach.receiveShadow=true;scene.add(beach);
 
-  const oceanGeo=new T.PlaneGeometry(920,475,164,106);
+  const oceanGeo=new T.PlaneGeometry(920,475,204,142);
   oceanGeo.rotateX(-Math.PI/2);
   const seaGrid=oceanGeo.attributes.position;
+  const substrate=new Float32Array(seaGrid.count);
   for(let i=0;i<seaGrid.count;i++){
     const u=seaGrid.getX(i)/460,v=(seaGrid.getZ(i)+237.5)/475;
-    seaGrid.setXYZ(i,Math.sign(u)*460*Math.pow(Math.abs(u),1.55),0,11.5-475*(1-v)**1.8);
+    const along=Math.abs(u),depth=1-v;
+    seaGrid.setXYZ(i,Math.sign(u)*(along*62+398*along**9),0,11.5-depth*94-381*depth**9);
+    substrate[i]=beachSurface(-seaGrid.getX(i),seaGrid.getZ(i));
   }
+  oceanGeo.setAttribute('rock',new T.BufferAttribute(substrate,1));
   oceanGeo.computeBoundingSphere();
   const waterMat=new T.ShaderMaterial({uniforms:shared,transparent:true,depthWrite:false,
-    vertexShader:`uniform float clock;varying vec3 wp;
+    vertexShader:`uniform float clock;attribute float rock;varying float waterDepth;varying vec3 wp;varying vec2 slope;
     void main(){
-      wp=position;
-      float shoal=.58+.42*clamp((-wp.z+1.)/23.,0.,1.);
-      wp.y=.10+shoal*(.22*sin(wp.z*.57-wp.x*.16-clock*1.9)+.12*sin(-wp.x*.62-wp.z*.24+clock*1.48)+.064*cos(wp.z*.93-wp.x*.43-clock*2.32));
+      wp=position;wp.y=.1;slope=vec2(0.);
+      float shoal=.54+.46*clamp((-wp.z+1.)/23.,0.,1.);
+      ${surfaceGLSL}
+      waterDepth=wp.y-rock;
+      wp.y=max(wp.y,rock+.035);
       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
     }`,
-    fragmentShader:`varying vec3 wp;uniform float clock;uniform sampler2D field;uniform vec4 launches[7];
+    fragmentShader:`varying float waterDepth;varying vec3 wp;varying vec2 slope;uniform float clock;uniform vec3 wader;uniform sampler2D field;uniform vec4 launches[7];
     uniform vec4 arriving[3];uniform vec4 lanterns[3];uniform int boatCount;uniform sampler2D foamMap;
     ${atmosphere}
     void main(){
       vec2 p=wp.xz;float t=clock;float d=shoreLine(p.x)-p.y;
       vec3 macro=texture2D(field,p*.056+vec2(t*.004,-t*.011)).rgb;
-      float runup=1.45*sin(t*.82+p.x*.075)+macro.r*2.;
+      float runup=1.45*sin(t*.82+p.x*.075)+macro.r*2.+.21*sin(p.x*3.1+t);
       if(d+runup<0.)discard;
       float viewDist=length(wp-cameraPosition);
-      vec2 fine=texture2D(field,p*.36+vec2(-t*.013,-t*.03)).gb-.5;
-      vec2 detail=texture2D(field,p*vec2(.14,.27)+vec2(t*.018,t*.008)).gb-.5;
+      vec2 fine=texture2D(field,p*vec2(.32,.54)+vec2(-t*.013,-t*.03)).gb-.5;
+      vec2 detail=texture2D(field,p*vec2(.12,.24)+vec2(t*.018,t*.008)).gb-.5;
       float phase=p.y*.74+sin(p.x*.17+p.y*.08)*.95+sin(p.x*.057-p.y*.105)*1.63+macro.r*3.9-t*1.45;
-      float fade=1.-smoothstep(45.,186.,viewDist);
-      vec3 n=normalize(vec3((macro.g-.5)*.34+detail.x*.52+fine.x*.32*fade,
-        1.,cos(phase)*.125+detail.y*.52+fine.y*.36*fade));
+      float fade=1.-smoothstep(28.,162.,viewDist);
+      vec2 ripple=(macro.gb-.5)*.135+detail*.23+fine*.28*fade;
+      vec2 local=mix(slope,vec2(-.055*sin(phase*.57),.13*cos(phase)),smoothstep(26.,105.,viewDist));
+      vec3 n=normalize(vec3(ripple.x-local.x,1.,ripple.y-local.y));
       vec3 eye=normalize(cameraPosition-wp);
       vec3 ray=reflect(-eye,n);
-      float f=.10+.57*pow(1.-max(dot(eye,n),0.),3.7);
-      vec3 body=mix(vec3(.074,.163,.15),vec3(.016,.063,.077),smoothstep(0.,48.,d));
-      vec3 col=mix(body*(.83+.28*macro.r),cloudLight(ray),f);
-      float glint=pow(max(dot(n,normalize(eye+sunDir)),0.),mix(67.,180.,fade));
-      col+=vec3(1.88,1.57,1.12)*glint;
-      float hullShade=0.,wake=0.;
-      for(int i=0;i<7;i++){
+      float grazing=1.-clamp(dot(eye,n),0.,1.);
+      float f=.032+.92*pow(grazing,4.3);
+      float crest=smoothstep(.16,.59,wp.y+detail.r*.18);
+      float facing=max(0.,dot(-eye.xz,sunDir.xz));
+      float transmission=crest*(.19+.81*facing*facing);
+      vec3 body=mix(vec3(.064,.19,.172),vec3(.009,.046,.068),smoothstep(0.,28.,d));
+      body+=vec3(.043,.205,.172)*transmission;
+      vec3 env=cloudLight(vec3(ray.x,abs(ray.y),ray.z));
+      vec3 col=mix(body*(.75+.48*macro.r),env,f);
+      float halfway=clamp(dot(n,normalize(eye+sunDir)),0.,1.);
+      float glint=pow(halfway,mix(165.,510.,fade));
+      col+=vec3(2.55,1.84,1.04)*glint*(.39+.72*fade);
+      float hullShade=0.,wake=0.,silhouette=0.;
+      vec2 offset=eye.xz*clamp(1.24/max(.05,eye.y),0.,9.)+ripple*3.;
+      if(abs(p.x)<52.&&p.y> -85.)for(int i=0;i<7;i++){
         vec2 rel=p-launches[i].xy;
         float across=abs(dot(rel,vec2(launches[i].w,-launches[i].z)));
         float aft=-dot(rel,launches[i].zw);
         hullShade=max(hullShade,(1.-smoothstep(1.,4.7,across))*(1.-smoothstep(3.,7.5,abs(aft))));
+        vec2 groundRay=rel-offset;
+        float hullWidth=abs(dot(groundRay,vec2(launches[i].w,-launches[i].z)));
+        float hullLength=abs(dot(groundRay,launches[i].zw));
+        silhouette=max(silhouette,(1.-smoothstep(1.4,2.63,hullWidth))*(1.-smoothstep(3.7,5.18,hullLength)));
         float edge=abs(across-(1.48+max(0.,aft+2.2)*.185));
         wake=max(wake,(1.-smoothstep(.05,1.1,edge))*smoothstep(-4.6,-1.7,aft)*(1.-smoothstep(4.,23.,aft)));
       }
@@ -175,18 +200,26 @@ export function buildCoast(scene,ready){
         glimmer+=lanterns[i].rgb*reflection*shine*(1.-smoothstep(.1,1.45,perp));
       }
       col*=1.-.54*hullShade;
+      col=mix(col,vec3(.016,.035,.045),silhouette*clamp(.51+detail.y*.75,0.,.8));
       float band=.5+.5*sin(phase);
       float lace=texture2D(field,p*.28+vec2(t*.004,-t*.017)).r;
       float strands=texture2D(foamMap,p*vec2(.21,.34)+vec2(t*.012,-t*.028)+macro.gb*.06).r;
-      float breaker=smoothstep(.76,.999,band)*(.15+.85*(1.-smoothstep(3.,35.,d)));
-      float rim=1.-smoothstep(.13,1.1,abs(d+runup-.43));
+      float breaker=smoothstep(.78,.999,band)*(.013+.987*(1.-smoothstep(2.,25.,d)));
+      breaker+=crest*smoothstep(.27,.61,wp.y+macro.r*.105)*(.21+.38*fade);
+      float rim=1.-smoothstep(.06,.68,abs(d+runup-.37+fine.x*.45));
+      float foot=length(wader.xy-p);
+      float kick=wader.z*(1.-smoothstep(.05,.19,abs(foot-.16-1.15*fract(t*1.79))))*(1.-smoothstep(.38,1.4,foot));
       float patches=smoothstep(.39,.68,macro.r+.13*sin(p.x*.29+p.y*.16));
-      float foam=clamp((breaker*(.28+patches)+rim)*(.08+strands*1.83+lace*.21),0.,1.);
+      float foam=clamp((breaker*(.08+patches)*.64+rim+kick)*(.035+strands*1.53+lace*.14),0.,1.);
+      float edgeWater=waterDepth+.14*fine.x+.1*(macro.r-.5);
+      float laceRim=(1.-smoothstep(.008,.065,abs(edgeWater)))*smoothstep(.12,.59,lace);
+      foam+=(1.-foam)*max(.35*rim*rim,laceRim*.53);
       foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
       foam=max(foam,min(1.,churn*(.17+strands*1.75+.34*lace)));
-      col=mix(col,vec3(.83,.87,.86),foam);
-      col=mix(col,vec3(.38,.46,.49),smoothstep(85.,390.,viewDist)*.68);
-      col=mix(col,col*vec3(.18,.25,.40),moonlit)+glimmer*mix(.33,.88,moonlit);gl_FragColor=vec4(col,smoothstep(0.,1.23,d+runup));
+      vec3 froth=mix(vec3(.44,.585,.65),vec3(1.1,1.02,.90),.48+.4*crest+.11*macro.r);
+      col=mix(col,froth,foam);
+      col=mix(col,vec3(.45,.48,.52),smoothstep(92.,373.,viewDist)*.63);
+      col=mix(col,col*vec3(.28,.38,.55),moonlit)+glimmer*mix(.33,.88,moonlit);gl_FragColor=vec4(col,smoothstep(0.,.4,d+runup)*mix(.67,1.,smoothstep(.1,1.75,d+runup))*mix(.15,1.,smoothstep(-.15,.11,edgeWater)));
       ${outputChunks}
     }`});
   const water=new T.Mesh(oceanGeo,waterMat);water.renderOrder=1;scene.add(water);
@@ -200,7 +233,7 @@ export function buildCoast(scene,ready){
   }));
   dressing.place('steel',obstacleSlots('iron',2.1,1.62,1.42),beams);
   let alive=true;
-  new GLTFLoader().load(new URL('./assets/strand-props.glb',import.meta.url).href,gltf=>{
+  schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/strand-props.glb',import.meta.url).href),1).then(gltf=>{
     for(const model of gltf.scene.children){
       if(alive){
         const proxy=instanceProps(scene,model.geometry,model.material,flotsam.filter(p=>p.kind===model.name),2.12);
@@ -208,8 +241,10 @@ export function buildCoast(scene,ready){
       }else{model.geometry.dispose();model.material.dispose();}
     }
     if(alive)ready();
-  });
+  }).catch(()=>{if(alive)ready();});
   return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
+    spray.update(state);
+    shared.wader.value.set(-state.x,state.z,state.phase==='wall'?state.move:0);
     shared.boatCount.value=state.convoy?state.convoy.index+1:0;
     for(let i=0;i<shared.boatCount.value;i++){
       const b=vessel(state,i),current=i===state.convoy.index&&state.phase==='convoy';
@@ -221,7 +256,7 @@ export function buildCoast(scene,ready){
       const p=boatPose(craft,state.time,state);
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
     }},
-    dispose(){alive=false;dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
+    dispose(){alive=false;spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
 }
 
 function makeBluff(scene,map){
@@ -245,7 +280,7 @@ function instanceProps(scene,geometry,material,list,factor=1){
     o.position.set(-p.x,beachSurface(p.x,p.z)-.035,p.z);
     o.rotation.y=p.yaw;o.scale.setScalar(p.scale*factor);o.updateMatrix();batch.setMatrixAt(i,o.matrix);
   });
-  batch.castShadow=batch.receiveShadow=true;scene.add(batch);return batch;
+  batch.userData.shoreRadius=3;batch.castShadow=batch.receiveShadow=true;scene.add(batch);return batch;
 }
 function makeShoreObjects(scene){
   const rust=new T.MeshStandardMaterial({color:0x534239,metalness:.57,roughness:.69});
@@ -296,6 +331,7 @@ function makeFragments(scene,texture){
     o.rotation.set(random()*.18,random()*6.28,random()*.22);o.updateMatrix();pebbles.setMatrixAt(i,o.matrix);
     color.setScalar(.42+random()*.47);pebbles.setColorAt(i,color);
   }
+  pebbles.userData.shoreRadius=1.1;pebbles.userData.shoreRange=48;
   pebbles.receiveShadow=true;scene.add(pebbles);
   // Dune grass roots follow the toe of the bank, breaking up its outline.
   const blades=[],colors=[];
@@ -309,16 +345,19 @@ function makeFragments(scene,texture){
     }
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(blades,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
-  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
+  const grass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const dune=new T.Mesh(g,grass);dune.receiveShadow=true;scene.add(dune);
 }
 
 function makeShips(scene){
   const mat=new T.MeshLambertMaterial({color:0x657479});
-  const geometry=new T.BoxGeometry();
+  const geometry=new T.BoxGeometry(),ships=new T.InstancedMesh(geometry,mat,20);
+  const piece=new T.Object3D();let slot=0;
   for(const [x,z,scale] of [[-124,-221,.85],[94,-188,.62],[-44,-243,.55],[172,-206,.83]]){
     const parts=[ [0,.62,0,15,1.15,2.6],[.7,1.52,0,6,.85,2],[-1.5,2.14,0,2.6,.66,1.65],[.5,2.47,.1,.8,1.25,.7],[-4,2.27,0,.09,3.6,.09] ];
     for(const [ox,oy,oz,w,h,d] of parts){
-      const mesh=new T.Mesh(geometry,mat);mesh.position.set(x+ox*scale,oy*scale,z+oz*scale);mesh.scale.set(w*scale,h*scale,d*scale);scene.add(mesh);
+      piece.position.set(x+ox*scale,oy*scale,z+oz*scale);piece.scale.set(w*scale,h*scale,d*scale);piece.updateMatrix();ships.setMatrixAt(slot++,piece.matrix);
     }
   }
+  scene.add(ships);
 }

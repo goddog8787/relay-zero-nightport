@@ -1,3 +1,5 @@
+import {pacing} from './pacing.js';
+import {shoreVisibility} from './visibility.js';
 import {createLaunches} from './launch-render.js';
 import {buildCoast} from './strand-render.js';
 import {sunDirection} from './littoral.js';
@@ -97,13 +99,21 @@ export function createBeach(container,onLoss){
     aidCrate:{group:cargo,proxy:crate,size:[.72,.58,.70]},
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
   }).catch(()=>{});
+  const visibility=shoreVisibility(scene);
+  const pace=pacing();
+  let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
+  function applyScale(){
+    currentRatio=baseRatio*pace.scale;
+    if(Math.abs(renderer.getPixelRatio()-currentRatio)>.005)renderer.setPixelRatio(currentRatio);
+  }
   function resize(quality){
+    if(currentQuality!==quality){pace.reset(quality);currentQuality=quality;}
     flotilla.setQuality(quality);
     const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);
     const compact=matchMedia('(pointer: coarse)').matches;
     const cap=quality==='fast'?.85:quality==='high'?(compact?1.48:1.85):(compact?1.03:1.26);
     const budget=quality==='fast'?750000:quality==='high'?(compact?2150000:3300000):(compact?1100000:2000000);
-    renderer.setPixelRatio(Math.min(cap,devicePixelRatio,Math.sqrt(budget/(w*h))));
+    baseRatio=Math.min(cap,devicePixelRatio,Math.sqrt(budget/(w*h)));applyScale();
     const shadowSize=quality==='high'?(compact?1024:2048):compact?512:1024;
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(shadowSize,shadowSize);
@@ -112,6 +122,13 @@ export function createBeach(container,onLoss){
     renderer.setSize(w,h,false);view.aspect=w/h;view.updateProjectionMatrix();
   }
   function render(camera,state){
+    const now=performance.now();
+    if(pace.sample(now))applyScale();
+    if(now>=reportAt){
+      container.dataset.fps=String(pace.fps);
+      container.dataset.resolution=canvas.width+' × '+canvas.height;
+      reportAt=now+450;
+    }
 
     const age=state.time-state.flareAt;
     flare.visible=age>=0&&age<7;
@@ -130,7 +147,7 @@ export function createBeach(container,onLoss){
     coast.update(view,state);
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
-    flotilla.update(view,state);
+    flotilla.update(view,state);visibility.update(view);
     harbor.update(state);carried.update(state,camera.quiet);
     for(let i=0;i<crateMeshes.length;i++){
       const data=state.crates?.[i]??crates[i],mesh=crateMeshes[i];
@@ -146,7 +163,7 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     if(state.time>shadowTick){
-      shadowTick=state.time+.16;
+      shadowTick=state.time+(currentQuality==='fast'?.25:pace.level>1?.21:.128);
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);
@@ -165,7 +182,7 @@ export function createBeach(container,onLoss){
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
-    flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
+    visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }

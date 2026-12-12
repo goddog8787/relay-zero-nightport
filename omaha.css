@@ -105,3 +105,5 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #honours [data-earned=true]{color:var(--gold)}
 #marker{white-space:nowrap;pointer-events:none}
 #record{font:600 13px ui-monospace,monospace;color:var(--ink);margin:0 0 7px}
+#frameMeter{position:absolute;top:max(17px,env(safe-area-inset-top));left:57%;transform:translateX(-50%);padding:5px 8px;background:#101a1ac7;color:#dbede4;font:600 clamp(10px,1.3vw,13px) ui-monospace,monospace;pointer-events:none;white-space:pre}
+@media(max-width:730px){#frameMeter{top:6px;left:60%;padding:2px 4px}}

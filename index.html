@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
 <link rel="preload" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=tide6">
+<link rel="stylesheet" href="./omaha.css?v=dawn7">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -24,6 +24,7 @@
   <section id="hud" hidden aria-label="Game HUD">
     <div class="mission"><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
     <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
+    <div id="frameMeter" hidden aria-hidden="true"></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
     <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">NEPTUNE VANGUARD</b></div>
     <span id="ammo" hidden></span>
@@ -67,6 +68,7 @@
       <label for="padding" data-t="padding">Extra joystick range</label><input id="padding" type="range" min="0" max="64" step="2" value="18">
       <label for="stickSize" data-t="stickSize">Joystick diameter</label><input id="stickSize" type="range" min="88" max="145" value="106">
       <label for="stickInset" data-t="stickInset">Joystick horizontal offset</label><input id="stickInset" type="range" min="0" max="16" value="7">
+      <label for="meter" data-t="meter">Show FPS and resolution</label><input id="meter" type="checkbox">
       <label for="veteran" data-t="veteran">Veteran · next run</label><input id="veteran" type="checkbox">
       <label for="night" data-t="night">Moonlit lighting</label><input id="night" type="checkbox">
       <label for="motion" data-t="motion">Reduce camera shake</label><input id="motion" type="checkbox">
@@ -91,7 +93,8 @@
   </dialog>
   <dialog id="paused" aria-labelledby="pauseTitle">
     <h2 id="pauseTitle" data-t="paused">Chapter paused</h2>
-    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save HUD-free photo</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+    <p id="photoStatus" role="status" hidden></p>
   </dialog>
   <dialog id="history" aria-labelledby="historyTitle">
     <h2 id="historyTitle" data-t="history">Historical notes</h2>
@@ -117,37 +120,42 @@
 <script type="importmap">
 {
   "imports": {
-    "./touch-layout.js": "./touch-layout.js?v=tide6",
-    "./beach-fallback.js": "./beach-fallback.js?v=tide6",
-    "./beach-props.js": "./beach-props.js?v=tide6",
-    "./tripo-models.js": "./tripo-models.js?v=tide6",
-    "./terrain.js": "./terrain.js?v=tide6",
-    "./battlefield.js": "./battlefield.js?v=tide6",
-    "./beach.js": "./beach.js?v=tide6",
-    "./convoy.js": "./convoy.js?v=tide6",
-    "./harbor-lights.js": "./harbor-lights.js?v=tide6",
-    "./campaign.js": "./campaign.js?v=tide6",
-    "./carried-prop.js": "./carried-prop.js?v=tide6",
-    "./crossing-audio.js": "./crossing-audio.js?v=tide6",
-    "./crossing.js": "./crossing.js?v=tide6",
-    "./flotation.js": "./flotation.js?v=tide6",
-    "./garrison.js": "./garrison.js?v=tide6",
-    "./gyro.js": "./gyro.js?v=tide6",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=tide6",
-    "./harbor-layout.js": "./harbor-layout.js?v=tide6",
-    "./harbor-render.js": "./harbor-render.js?v=tide6",
-    "./infantry.js": "./infantry.js?v=tide6",
-    "./launch-canvas.js": "./launch-canvas.js?v=tide6",
-    "./launch-render.js": "./launch-render.js?v=tide6",
-    "./littoral.js": "./littoral.js?v=tide6",
-    "./mission.js": "./mission.js?v=tide6",
-    "./omaha-text.js": "./omaha-text.js?v=tide6",
-    "./physics.js": "./physics.js?v=tide6",
-    "./strand-canvas.js": "./strand-canvas.js?v=tide6",
-    "./strand-render.js": "./strand-render.js?v=tide6"
+    "./visibility.js": "./visibility.js?v=dawn7",
+    "./jobs.js": "./jobs.js?v=dawn7",
+    "./spray.js": "./spray.js?v=dawn7",
+    "./swell.js": "./swell.js?v=dawn7",
+    "./pacing.js": "./pacing.js?v=dawn7",
+    "./touch-layout.js": "./touch-layout.js?v=dawn7",
+    "./beach-fallback.js": "./beach-fallback.js?v=dawn7",
+    "./beach-props.js": "./beach-props.js?v=dawn7",
+    "./tripo-models.js": "./tripo-models.js?v=dawn7",
+    "./terrain.js": "./terrain.js?v=dawn7",
+    "./battlefield.js": "./battlefield.js?v=dawn7",
+    "./beach.js": "./beach.js?v=dawn7",
+    "./convoy.js": "./convoy.js?v=dawn7",
+    "./harbor-lights.js": "./harbor-lights.js?v=dawn7",
+    "./campaign.js": "./campaign.js?v=dawn7",
+    "./carried-prop.js": "./carried-prop.js?v=dawn7",
+    "./crossing-audio.js": "./crossing-audio.js?v=dawn7",
+    "./crossing.js": "./crossing.js?v=dawn7",
+    "./flotation.js": "./flotation.js?v=dawn7",
+    "./garrison.js": "./garrison.js?v=dawn7",
+    "./gyro.js": "./gyro.js?v=dawn7",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=dawn7",
+    "./harbor-layout.js": "./harbor-layout.js?v=dawn7",
+    "./harbor-render.js": "./harbor-render.js?v=dawn7",
+    "./infantry.js": "./infantry.js?v=dawn7",
+    "./launch-canvas.js": "./launch-canvas.js?v=dawn7",
+    "./launch-render.js": "./launch-render.js?v=dawn7",
+    "./littoral.js": "./littoral.js?v=dawn7",
+    "./mission.js": "./mission.js?v=dawn7",
+    "./omaha-text.js": "./omaha-text.js?v=dawn7",
+    "./physics.js": "./physics.js?v=dawn7",
+    "./strand-canvas.js": "./strand-canvas.js?v=dawn7",
+    "./strand-render.js": "./strand-render.js?v=dawn7"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=tide6"></script>
+<script type="module" src="./campaign.js?v=dawn7"></script>
 </body>
 </html>

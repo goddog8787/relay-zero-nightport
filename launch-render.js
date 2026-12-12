@@ -66,9 +66,8 @@ function hullModel(){
     geos.forEach(v=>v.dispose());const mesh=new T.Mesh(g,materials[i]);mesh.castShadow=mesh.receiveShadow=true;model.add(mesh);});
   const ramp=new T.Group();ramp.position.set(0,.21,4.44);
   const panel=new T.Mesh(box,materials[0]);panel.scale.set(3.43,1.28,.16);panel.position.y=.64;ramp.add(panel);
-  for(let i=0;i<5;i++){
-    const rib=new T.Mesh(box,materials[2]);rib.scale.set(3.32,.036,.055);rib.position.set(0,i*.237+.14,-.093);ramp.add(rib);
-  }
+  const ribs=Array.from({length:5},(_,i)=>box.clone().scale(3.32,.036,.055).translate(0,i*.237+.14,-.093));
+  ramp.add(new T.Mesh(mergeGeometries(ribs),materials[2]));ribs.forEach(g=>g.dispose());
   panel.castShadow=panel.receiveShadow=true;model.add(ramp);ramp.name='ramp';
   bolt.dispose();return model;
 }
@@ -110,8 +109,8 @@ export function createLaunches(scene,ready){
   const boats=fleet.map(b=>{
     const root=new T.Group(),timber=hull.clone(true);root.add(timber);root.name='Landing craft '+(b.id+1);
     const crew=crowd(atlas,b.id);root.add(crew);scene.add(root);
-    const spray=Array.from({length:10},()=>{const s=new T.Sprite(mistMat);root.add(s);return s;});
-    return {root,timber,crew,ramp:root.getObjectByName('ramp'),spray};
+
+    return {root,timber,crew,ramp:root.getObjectByName('ramp')};
   });
   const leadBulb=new T.Mesh(new T.SphereGeometry(.13,12,8),new T.MeshBasicMaterial({color:0xffdd91}));
   leadBulb.position.set(-.85,1.62,-1.6);boats[1].root.add(leadBulb);
@@ -140,7 +139,7 @@ export function createLaunches(scene,ready){
   function update(camera,state){
     if(state.convoy){renderConvoy??=harborLights(scene,boats[0].timber);renderConvoy(state);}else if(renderConvoy)renderConvoy(state);
     const time=state.time;leadBulb.visible=state.phase==='boat'&&!state.leadReplied&&Math.sin(time*6)>-.2;infantry.begin(camera);
-    boats.forEach(({root,crew,ramp,spray},id)=>{
+    boats.forEach(({root,crew,ramp},id)=>{
       const p=boatPose(fleet[id],time,state);
       root.position.set(-p.x,p.y,p.z);
       root.rotation.set(p.pitch,-p.yaw,-p.roll,'YXZ');
@@ -152,9 +151,10 @@ export function createLaunches(scene,ready){
           const base=deckPoint(p,local.x,passengerFoot(p,local,beachSurface),local.z);
           const march=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
           const a=march??base;
-          const stoop=local.fall*.8+Math.max(0,local.bend);
+          const aisle=id===0&&i===0&&!march?1-local.off:0;
+          const stoop=local.fall*.8+Math.max(0,local.bend)+.48*aisle;
           const glance=.22*Math.sin(i*2.4+id);
-          const turn=seat.turn+glance*(.8+.2*Math.sin(time*.63+i))*(1-ease((time-14)/5));
+          const turn=seat.turn-.37*aisle+glance*(.8+.2*Math.sin(time*.63+i))*(1-ease((time-14)/5));
           infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,-p.roll*(1-local.off)+local.fall*.13,
             p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.33),time*6.3+i,
             march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17,false,march?.firing??0);
@@ -167,12 +167,6 @@ export function createLaunches(scene,ready){
         o.scale.set(local.height*.51,local.height,1);o.updateMatrix();crew.setMatrixAt(i,o.matrix);
       }
       if(crew.visible){crew.geometry.attributes.portrait.needsUpdate=true;crew.instanceMatrix.needsUpdate=true;}
-      spray.forEach((s,i)=>{
-        const u=(time*.85+i*.212+id*.13)%1,side=i%2?1:-1;
-        s.visible=time<26;
-        s.position.set(side*(1.72+u*.95),-.18+Math.sin(u*Math.PI)*.39,3.74-u*8.65);
-        s.scale.set(1.65+u*1.8,.44+Math.sin(u*Math.PI)*.49,1);
-      });
     });
     silhouettes.visible=!infantry.ready;silhouettes.count=0;
     defenders(state).forEach((a,i)=>{

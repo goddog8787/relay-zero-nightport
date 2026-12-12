@@ -1,3 +1,5 @@
+import {waveHeight} from './swell.js';
+export {waveHeight};
 export const crossingSeconds=23;
 export const fleet=[
   [0,-54,-14,0], [8.1,-44,-8,-.09], [-9.4,-41,-9,.06],
@@ -5,10 +7,6 @@ export const fleet=[
 ].map(([x,start,end,yaw],id)=>({id,x,start,end,yaw}));
 export const clamp01=x=>Math.max(0,Math.min(1,x));
 export function ease(x){const t=clamp01(x);return t*t*(3-2*t);}
-export function waveHeight(x,z,t){
-  const shoal=.58+.42*clamp01((-z+1)/23);
-  return .10+shoal*(.22*Math.sin(z*.57+x*.16-t*1.9)+.12*Math.sin(x*.62-z*.24+t*1.48)+.064*Math.cos(z*.93+x*.43-t*2.32));
-}
 export function course(boat,t){
   const k=clamp01(t/(crossingSeconds-.8+boat.id*.3));
   const travel=1-(1-k)**1.35;

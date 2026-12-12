@@ -2,7 +2,7 @@ import {ground} from './terrain.js';
 import {sectors,pier} from './harbor-layout.js';
 
 export const tideLine=x=>2.2*Math.sin(x*.048)+3.1*Math.sin(x*.017+.8);
-export const sunDirection=[.56,.32,-.765];
+export const sunDirection=[.557,.214,-.803];
 const crest=[10,10.6,12.4,14,15.9,15.5,16,16.6,17.3,17.6,17.2,18.6,19,19.1,21.4,23,24.1];
 export function bankPoint(x,v){
   const repeat=(x+61)/142;

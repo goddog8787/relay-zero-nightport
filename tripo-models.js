@@ -1,9 +1,11 @@
+import {schedule} from './jobs.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
 import {beachSurface} from './terrain.js';
 
 export async function loadModel(key){
-  const {scene}=await new GLTFLoader().loadAsync(new URL('./assets/tripo/'+key+'.glb',import.meta.url).href);
+  const priority=({ally:0,guard:0,craft:0,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
+  const {scene}=await schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/tripo/'+key+'.glb',import.meta.url).href),priority);
   scene.traverse(part=>{
     if(!part.isMesh)return;
     part.material.side=T.FrontSide;
@@ -30,6 +32,7 @@ export function setDressing(scene){
         o.position.set(-x,y??beachSurface(x,z)-.035,z);o.rotation.y=yaw;
         o.scale.set(width/size.x,height/size.y,depth/size.z);o.updateMatrix();group.setMatrixAt(i,o.matrix);
       });
+      if(parent===scene&&slots.length>=6)group.userData.shoreRadius=key==='bags'?5.5:3.8;
       group.computeBoundingSphere();parent.add(group);
       if(proxy)proxy.visible=false;
     }).catch(err=>console.warn('Scenery unavailable:',key,err.message));

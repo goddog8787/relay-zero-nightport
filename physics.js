@@ -42,9 +42,11 @@ function addPier(world) {
   return slab(pier.x,pier.height+1.0,gateZ,pier.width,2,.21);
 }
 
+export function warmPhysics(){
+  return ready??=RAPIER.init().catch(error=>{ready=null;throw error;});
+}
 export async function createPhysics(){
-  ready??=RAPIER.init();
-  await ready;
+  await warmPhysics();
   const world=new RAPIER.World({x:0,y:-9.81,z:0});
   addTerrain(world);
   const gate=addPier(world);

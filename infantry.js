@@ -30,6 +30,14 @@ export function animateShader(material,portrait=false){
     shader.vertexShader=deformation+'\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=poseInfantry(transformed,false);')
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=poseInfantry(objectNormal,true);');
+    if(!material.isMeshDepthMaterial){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        float fabricRim=edge*edge*edge*smoothstep(-.2,.72,normal.y);
+        outgoingLight+=vec3(.14,.126,.10)*fabricRim*(.28+min(1.,outgoingLight.g*5.5));
+        #include <opaque_fragment>
+      `);
+    }
     if(!portrait)return;
     shader.vertexShader='varying vec3 garmentPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngarmentPoint=position;');
     shader.fragmentShader='varying vec3 garmentPoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -82,7 +90,7 @@ export function createInfantry(scene,ready) {
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name=key+' '+name;mesh.frustumCulled=false;
-    mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=depth;
+    mesh.receiveShadow=true;mesh.castShadow=name!=='Distant';mesh.customDepthMaterial=depth;
     scene.add(mesh);batches.push(mesh);return mesh;
   }
   function portrait(key){
@@ -126,7 +134,7 @@ export function createInfantry(scene,ready) {
         foot.scale.set(.9+pace*.22,1,.71+pace*.73);foot.updateMatrix();
         shade.setMatrixAt(shade.count++,foot.matrix);
       }
-      const limit=quality==='high'?24:quality==='fast'?7.5:14;
+      const limit=(quality==='high'?15.5:quality==='fast'?7.5:11)*(camera.fov<54?1.48:1);
       const key=german?'guard':'ally',portraitLimit=quality==='high'?5.5:3.5;
       const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='high'?6:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');

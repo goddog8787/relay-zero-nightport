@@ -37,3 +37,22 @@ The game uses Three.js, instanced Tripo models and Rapier boat, cargo and player
 The automated mission checks run with Node 22.18 or later using `node tests/mission.mjs`. They cover movement, impacts, combat objectives, interrupted signals, cable progress, harbour arrivals and the time limit.
 
 See vendor/LICENSE, vendor/rapier/LICENSE and TRIPO.md for licenses and asset credits.
+
+## Dawn renderer
+
+[Landing](media/dawn-crossing.jpg) · [Sea before](media/previous-sea.jpg) · [Sea after](media/dawn-sea.jpg) · [Moonlight](media/moon-sea.jpg)
+
+These are direct captures from the WebGL renderer with the HUD hidden. The comparison uses one camera, time and graphics preset. During a run, open Pause and select **Save HUD-free photo** to download a PNG at the current rendering resolution.
+
+Turn on **Show FPS and resolution** in Settings to inspect performance on your device. Auto lowers the internal pixel count after a sustained slowdown and restores it after a longer stable period. High preserves the near character meshes and allows just one scaling step. The controls and text stay at the screen's CSS resolution.
+
+### Rendering checks
+
+The figures below show work submitted to WebGL in the same scripted Chromium scene, at 800 × 420 with High selected, after the models loaded. These samples come from two successive views without a new shadow refresh. They describe draw workload. Frame rate and loading on physical devices will vary.
+
+| View | Previous draws | Dawn draws | Previous triangles | Dawn triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Landing craft | 126 | 78 | 1,155,391 | 936,945 |
+| Looking out from the pier | 44 | 24 | 381,779 | 166,178 |
+
+Run `node tests/performance.mjs` for frame pacing, asset queue, visibility and wave checks. The baked hemisphere in `assets/dawn.webp` can be rebuilt with `tools/bake-clouds.cpp`. There is no native code dependency in the browser.

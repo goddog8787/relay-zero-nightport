@@ -45,7 +45,26 @@ export function createHarbor(scene) {
     canvas:standard('#a49674',.98,0,concrete),rope:standard('#9f8c68',.98),dark:standard('#262f2c',.91),roof:standard('#67797a',.59,.43),
     lamp:new T.MeshBasicMaterial({color:'#ffcf85'}),side:standard('#bfc2b0',.75,0,concrete)
   };
+  // Project run-off in world space to keep stains continuous across separate forms.
+  for(const m of [mats.stone,mats.side]){
+    m.color.multiplyScalar(.68);
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 wall;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nwall=position;');
+      shader.fragmentShader='varying vec3 wall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        vec2 wrap=vec2(wall.x+wall.z,wall.y);
+        vec3 grit=texture2D(map,wrap*.47).rgb;
+        float seep=texture2D(map,wrap*vec2(.85,.071)).r;
+        float stain=smoothstep(.31,.60,seep);
+        float salt=1.-smoothstep(.05,1.12,wall.y+grit.r*.29);
+        float line=1.-smoothstep(.004,.019,abs(fract(wall.y*2.3)-.5));
+        diffuseColor.rgb*=grit*(.56+.58*stain)*mix(vec3(1.),vec3(.37,.334,.276),salt);
+        diffuseColor.rgb*=1.-.34*line;
+      `);
+    };
+  }
   mats.plank.normalMap=grain;mats.plank.normalScale.set(.68,.68);
+  const capBag=new T.SphereGeometry(1,10,6);
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,28),ball=new T.SphereGeometry(1,24,14);
   const dressing=setDressing(scene),tankProxy=new T.Group(),bagProxy=new T.Group();
   scene.add(tankProxy,bagProxy);
@@ -133,6 +152,12 @@ export function createHarbor(scene) {
       }
       block(mats.stone,a.x,top-.014,a.z,a.w+.43,.38,a.d+.52);
       block(mats.side,a.x,top+.195,a.z,a.w+.22,.10,a.d+.32);
+      for(let j=0;j<13;j++){
+        const x=a.x+(j/12-.5)*a.w*.88;
+        const z=front+.18+.06*Math.cos(j*11);
+        const cap=top+.26+Math.sin(j*2.4)*.032;
+        put(capBag,mats.timber,coord(x,cap,z),[a.w*.041,.106,.35],[.06,.09*Math.sin(j),.07*Math.cos(j)]);
+      }
       for(let j=0;j<6;j++){
         const x=a.x+(j/5-.5)*a.w*.86;
         block(mats.side,x,y+a.h*.39,front-.015,.025,a.h*.42,.025);
@@ -244,7 +269,7 @@ export function createHarbor(scene) {
     const geom=mergeGeometries(geos);geos.forEach(g=>g.dispose());
     const m=new T.Mesh(geom,mat);m.castShadow=m.receiveShadow=true;parent.add(m);
   }
-  rollers.forEach(g=>g.dispose());round.dispose();ball.dispose();
+  rollers.forEach(g=>g.dispose());round.dispose();ball.dispose();capBag.dispose();
   const wire=new T.Group();scene.add(wire);
   for(let j=0;j<7;j++){
     const x=3.6+(j-3)*2.05,z=32;

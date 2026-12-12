@@ -10,7 +10,7 @@ import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
 
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
-const defaults={language:'en',quality:'auto',sound:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
+const defaults={language:'en',meter:false,quality:'auto',sound:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const options={...defaults};
 try{
   const stored=JSON.parse(localStorage.getItem('omaha-settings')||'{}');
@@ -146,6 +146,20 @@ function requestLock(){
     promise?.catch(()=>{});
   }catch{}
 }
+// Warm modules only after the title is interactive. Respect connection data saving.
+function warmTitle(){
+  if(mode!=='title'||document.hidden||navigator.connection?.saveData)return;
+  import('./beach.js').catch(()=>{});
+  import('./physics.js').then(m=>m.warmPhysics()).catch(()=>{});
+  if(/(^|-)2g/.test(navigator.connection?.effectiveType??''))return;
+  for(const key of ['ally','craft','guard']){
+    const l=document.createElement('link');
+    l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.fetchPriority='low';
+    l.href=new URL('./assets/tripo/'+key+'.glb',import.meta.url).href;
+    document.head.append(l);
+  }
+}
+if(window.requestIdleCallback)requestIdleCallback(warmTitle,{timeout:1400});else setTimeout(warmTitle,280);
 function enableGpu(){
   if(gpuDisabled||gpuPromise||renderer?.hardware)return;
   gpuPromise=import('./beach.js').then(({createBeach})=>{
@@ -182,12 +196,12 @@ function begin(userGesture){
   soundscape?.reset();
   resetInput();setMode('play');useCanvas();updateHud();introBeat();
   if(!mobile&&userGesture)requestLock();
-  setTimeout(()=>{if(mode==='play')enableGpu();},120);
+  requestAnimationFrame(()=>{if(mode==='play')enableGpu();});
 }
 function pause(){
   if(mode!=='play')return;
   resetInput();setMode('paused');if(document.pointerLockElement)document.exitPointerLock();
-  show(ui.paused);
+  ui.photoStatus.hidden=true;show(ui.paused);
 }
 function resume(){
   if(!state||state.phase==='done')return;
@@ -310,6 +324,26 @@ ui.pause.addEventListener('pointerdown',e=>{
   e.preventDefault();pause();
 });
 ui.pause.addEventListener('click',pause);
+ui.saveStill.addEventListener('click',async()=>{
+  if(mode!=='paused'||!state||!renderer||ui.saveStill.disabled)return;
+  const snapshot=state;
+  ui.saveStill.disabled=true;ui.photoStatus.hidden=false;ui.photoStatus.textContent=t('preparingPhoto');
+  try{
+    // Render on demand. Read before the browser discards its WebGL back buffer.
+    renderer.render(camera,state);
+    const {canvas}=renderer,size=canvas.width+' × '+canvas.height;
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!blob?.size)throw Error('Empty frame');
+    if(state!==snapshot)return;
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download='first-light-'+snapshot.phase+'-'+Math.floor(snapshot.time*1000)+'.png';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    ui.photoStatus.textContent=t('photoSaved',{size});
+  }catch{ui.photoStatus.textContent=t('photoFailed');}
+  finally{ui.saveStill.disabled=false;}
+});
 ui.pauseSettings.addEventListener('click',()=>show(ui.settings,ui.paused));
 ui.resume.addEventListener('click',resume);
 ui.leave.addEventListener('click',menu);
@@ -370,6 +404,12 @@ function updateHud(){
     const fraction=c?(c.task==='guide'?(c.answered?1:(c.contact||0)/2):c.lock):s.leadLock;
     ring.style.setProperty('--arc',360*fraction+'deg');
   }
+  ui.frameMeter.hidden=!options.meter;
+  if(options.meter){
+    const meter=ui.viewport.dataset;
+    const label=renderer?.hardware?(Number(meter.fps)>0?meter.fps+' FPS':'… FPS')+'  ·  '+meter.resolution:'Canvas';
+    if(ui.frameMeter.textContent!==label)ui.frameMeter.textContent=label;
+  }
   ui.clock.textContent=time(s.time);ui.nerve.style.width=s.health+'%';ui.nerve.dataset.low=String(s.health<40);
   if(phase==='wall'||phase==='head'){
     ui.count.textContent=(phase==='wall'?shoreCount(s):ridgeCount(s))+' / '+(phase==='wall'?shoreGoal(s):ridgeGoal(s));
@@ -407,7 +447,7 @@ function marker(){
   ui.marker.style.left=(onScreen?clamp(m.x,50,w-50):bearing<0?57:w-57)+'px';
   ui.marker.style.top=(onScreen?clamp(m.y-(guard?30:p.y!=null?Math.min(52,h*.105):0),h*.23,h*.67):h*.44)+'px';
   ui.marker.firstElementChild.textContent=onScreen?'◇':bearing<0?'◀':'▶';
-  ui.marker.lastElementChild.textContent=t(p.label);
+  const label=t(p.label);if(ui.marker.lastElementChild.textContent!==label)ui.marker.lastElementChild.textContent=label;
 }
 function flareHud(){
   const pool=ui.flareMarks.children,time=state.time-state.flareAt;
@@ -446,7 +486,8 @@ function damageHud(){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=Math.min(1.2,Math.max(0,(now-before)/1000));before=now;
+  // Do not replay seconds of stale input after a long driver stall.
+  const dt=Math.min(.16,Math.max(0,(now-before)/1000));before=now;
   if(mode!=='play'||!state)return;
   if(keys.has('ArrowLeft'))turn(-1.4*dt,0);
   if(keys.has('ArrowRight'))turn(1.4*dt,0);

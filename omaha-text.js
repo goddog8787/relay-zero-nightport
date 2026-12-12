@@ -1,4 +1,5 @@
 const en={
+  preparingPhoto:'Preparing still…',photoSaved:'PNG ready · {size}',photoFailed:'Could not create still. Try again.',
   reachWall:'Move up to the seawall',regular:'Regular',expert:'Veteran',personalBest:'Best time {time}',
   pierRamp:'Pier entrance',blueBuoy:'Blue buoy',amberBuoy:'Amber buoy',reel:'Cable reel',
   order_buoy:'Find the {mark} and hold {key} · {done} / 2',
@@ -53,6 +54,8 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   routeHint:"Keep moving inland"
 };
 const zh={
+  saveStill:'儲存無介面截圖',preparingPhoto:'擷取畫面中…',photoSaved:'PNG 已產生 · {size}',photoFailed:'截圖失敗，請再試一次。',
+  meter:'顯示幀率與渲染解析度',
   reachWall:'前往海堤與連隊會合',veteran:'老兵難度 · 下局生效',regular:'一般',expert:'老兵',personalBest:'最佳時間 {time}',
   pierRamp:'碼頭入口',blueBuoy:'藍色浮標',amberBuoy:'琥珀色浮標',reel:'纜線捲筒',
   order_buoy:'對準{mark}，按住「{key}」點亮 · {done} / 2',

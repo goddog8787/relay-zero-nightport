@@ -23,3 +23,7 @@ The character meshes were rebuilt from the supplied Tripo exports. Auto and High
 [Compare the previous soldier mesh with the new close-up model](media/crew-comparison.webp)
 
 OpenAI Codex assisted with programming, model processing, materials, testing and documentation. The harbour actions, individual characters and mission events are fictional.
+
+## Dawn update
+
+Built on [the playable convoy revision](https://github.com/goddog8787/relay-zero-nightport/tree/ff4d98b683b34c2662f3e53347af91154140e289). The supplied Tripo characters and landing craft remain in use. The renderer now shares the sea spectrum between vertex displacement and hull buoyancy. Spray is a GPU particle effect. The sky uses an offline procedural cloud bake and real-time sun, moon and reflection shading. The added visibility pass filters static Tripo scenery, and the load queue prioritizes the crew and landing craft. These changes use WebGL and the existing Rapier integration.
