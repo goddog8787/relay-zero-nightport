@@ -3,11 +3,13 @@ import {loadModel,discard} from './tripo-models.js';
 
 const deformation=`
 attribute float firingPose;
+attribute float sleeve;
 
 attribute vec4 movement;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
-  float leg=1.-smoothstep(.36,.54,position.y);
+  float hand=max(sleeve,0.);
+  float leg=(1.-smoothstep(.36,.54,position.y))*(1.-hand);
   float arm=smoothstep(.09,.18,abs(position.x))*smoothstep(.40,.58,position.y)*(1.-smoothstep(.74,.84,position.y));
   float side=mix(-1.,1.,smoothstep(-.035,.035,position.x));
   float stride=sin(movement.x)*movement.y*side;
@@ -15,12 +17,24 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   v.yz=knee+bend(-max(0.,-stride)*leg*(1.-smoothstep(.16,.30,position.y))*.72)*(v.yz-knee);
   vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
   v.yz=hip+bend(stride*leg*.69)*(v.yz-hip);
+  // Rotate each forearm around its own elbow. The mesh and shadow
+  // pass share these weights, including the full-detail hands.
+  if(hand>0.){
+    bool left=position.x<0.;
+    vec2 elbow=normalOnly?vec2(0.):(left?vec2(.65,-.09):vec2(.64,.035));
+    v.yz=elbow+bend(hand*(left?-.72:-.52))*(v.yz-elbow);
+    if(!normalOnly)v.x+=hand*(left?.064:-.069);
+    arm=mix(arm,1.,hand);
+  }
   vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
-  v.yz=shoulder+bend(arm*(-stride*.43-.38*firingPose))*(v.yz-shoulder);
+  v.yz=shoulder+bend(arm*(-stride*.09-.16*firingPose))*(v.yz-shoulder);
   float top=smoothstep(.47,.71,position.y);
   vec2 waist=normalOnly?vec2(0.):vec2(.49,0.);
   v.yz=waist+bend(.38*movement.z*top)*(v.yz-waist);
-  float neck=smoothstep(.835,.872,position.y);
+  float neck=smoothstep(.785,.816,position.y);
+  vec2 collar=normalOnly?vec2(0.):vec2(.818,.013);
+  float nod=(sleeve<0.?-.21:-.065)+.027*sin(movement.x*.38);
+  v.yz=collar+bend(nod*neck)*(v.yz-collar);
   v.xz=bend(neck*movement.w)*v.xz;
   if(!normalOnly)v.y+=.017*abs(cos(movement.x))*movement.y-.045*movement.z;
   return v;
@@ -82,9 +96,19 @@ export function createInfantry(scene,ready) {
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
   }),max);
   const foot=new T.Object3D();shade.count=0;shade.frustumCulled=false;scene.add(shade);
-  const portraits={},requested=new Set();
+  const portraits={},requested=new Set(),variants={},maps={};
+  const detailed=()=>quality==='ultra'||quality==='high';
   function batch(key,name,part){
     const g=part.geometry,material=animateShader(part.material,name==='Portrait');mats.push(material);
+    const pos=g.attributes.position,weights=new Float32Array(pos.count);
+    const smooth=T.MathUtils.smoothstep;
+    for(let j=0;j<pos.count;j++){
+      const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);
+      const side=x>0?smooth(x,.084,.127):smooth(-x,.115,.164);
+      const front=x<0?smooth(z,-.125,-.038):smooth(z,.085,.137);
+      weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
+    }
+    g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
     for(const [attr,n] of [['firingPose',1],['movement',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
     }
@@ -93,22 +117,36 @@ export function createInfantry(scene,ready) {
     mesh.receiveShadow=true;mesh.castShadow=name!=='Distant';mesh.customDepthMaterial=depth;
     scene.add(mesh);batches.push(mesh);return mesh;
   }
-  function detailSkin(key){
-    const hero=portraits[key]?.material,source=factions[key]?.[0].material;
-    if(!hero||!source)return;
-    const detail=quality==='ultra'?source.normalMap:null;
-    if(hero.normalMap!==detail){
-      hero.normalMap=detail;hero.normalScale.set(.43,-.43);hero.needsUpdate=true;
-    }
-  }
   function portrait(key){
-    if(quality==='fast'||requested.has(key)||!factions[key])return;
-    requested.add(key);
-    loadModel(key+'-portrait').then(model=>{
+    if(quality==='fast'||!factions[key])return;
+    const id=key+(detailed()?'-detail':'-portrait');
+    const hero=variants[id];
+    if(hero){
+      portraits[key]=hero;
+      scene.userData[key+'Portrait']=true;
+      const m=hero.material;
+      m.map=quality==='ultra'&&maps[key]?maps[key]:hero.userData.atlas;
+      if(quality==='ultra'&&!requested.has(key+'4k')){
+        requested.add(key+'4k');
+        const url=new URL('./assets/tripo/'+key+'-4k.webp',import.meta.url);
+        new T.TextureLoader().load(url.href,tex=>{
+          if(closed){tex.dispose();return;}
+          tex.flipY=false;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+          maps[key]=tex;
+          if(quality==='ultra')m.map=tex;
+        },undefined,()=>requested.delete(key+'4k'));
+      }
+      return;
+    }
+    if(requested.has(id))return;
+    requested.add(id);
+    loadModel(id).then(model=>{
       if(closed){discard(model);return;}
-      portraits[key]=batch(key,'Portrait',model.getObjectByName('Close'));
-      detailSkin(key);scene.userData[key+'Portrait']=true;
-    }).catch(()=>{requested.delete(key);});
+      const mesh=batch(key,'Portrait',model.getObjectByName('Close'));
+      mesh.userData.atlas=mesh.material.map;
+      variants[id]=mesh;
+      portrait(key);
+    }).catch(()=>requested.delete(id));
   }
   for(const key of ['ally','guard']){
     loadModel(key).then(model=>{
@@ -118,7 +156,7 @@ export function createInfantry(scene,ready) {
       new T.TextureLoader().load(new URL('./assets/tripo/'+key+'-normal.webp',import.meta.url).href,tex=>{
         if(closed){tex.dispose();return;}
         tex.flipY=false;skin.normalMap=tex;skin.normalScale.set(.48,-.48);skin.needsUpdate=true;
-        if(portraits[key])detailSkin(key);
+
       });
       factions[key]=pair;readyForFrames=Boolean(factions.guard&&factions.ally);
       if(readyForFrames){ready();portrait('ally');portrait('guard');}
@@ -126,7 +164,7 @@ export function createInfantry(scene,ready) {
   }
   return {
     get ready(){return readyForFrames;},
-    setQuality(q){quality=q;detailSkin('ally');detailSkin('guard');if(readyForFrames){portrait('ally');portrait('guard');}},
+    setQuality(q){quality=q;if(readyForFrames){portrait('ally');portrait('guard');}},
     begin(camera){
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -145,24 +183,24 @@ export function createInfantry(scene,ready) {
       }
       const limit=(quality==='ultra'?19:quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
       const key=german?'guard':'ally',portraitLimit=quality==='ultra'?8:quality==='high'?5.5:3.5;
-      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?10:quality==='high'?6:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
+      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?5:quality==='high'?3:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const width=.96+.07*Math.sin(seed*40);
       pose.scale.set(height*width,height,height);pose.updateMatrix();
       m.setMatrixAt(i,pose.matrix);
       // Fit the prop between two hand landmarks on this faction's actual mesh.
-      handA.set(german?-.20:.052,german?.52:.766,german?-.01:.035);
-      handB.set(german?.15:-.10,german?.56:.768,german?.157:.139);
+      handA.set(german?-.151:.052,german?.590:.766,german?.096:.035);
+      handB.set(german?.105:-.10,german?.612:.768,german?.225:.139);
       for(const hand of [handA,handB]){
-        const arm=T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
-        const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.43-.38*firing);
+        const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
+        const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09-.16*firing);
         const y=hand.y-.76,z=hand.z;
         hand.y=.76+Math.cos(swing)*y-Math.sin(swing)*z;hand.z=Math.sin(swing)*y+Math.cos(swing)*z;
         const tilt=.38*brace*T.MathUtils.smoothstep(.47,.71,hand.y),wy=hand.y-.49,wz=hand.z;
         hand.y=.49+Math.cos(tilt)*wy-Math.sin(tilt)*wz-.045*brace+.017*Math.abs(Math.cos(phase))*pace;
         hand.z=Math.sin(tilt)*wy+Math.cos(tilt)*wz;
       }
-      grip.position.copy(handA).lerp(handB,.58);grip.position.y+=.012;
+      grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.012;
       grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
       // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
       grip.scale.setScalar(german?1:.74+.26*T.MathUtils.smoothstep(distance,1.2,5));
@@ -182,7 +220,10 @@ export function createInfantry(scene,ready) {
     }},
     dispose(){
       scene.remove(shade);shade.geometry.dispose();shade.material.dispose();shade.dispose();
-      closed=true;for(const m of new Set(mats)){m.map?.dispose();m.normalMap?.dispose();m.roughnessMap?.dispose();m.dispose();}
+      closed=true;
+      for(const tex of Object.values(maps))tex.dispose();
+      for(const hero of Object.values(variants))hero.userData.atlas.dispose();
+      for(const m of new Set(mats)){m.map?.dispose();m.normalMap?.dispose();m.roughnessMap?.dispose();m.dispose();}
       for(const m of equipment){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}
       for(const m of batches){scene.remove(m);m.geometry.dispose();m.dispose();}
     }

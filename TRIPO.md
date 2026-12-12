@@ -4,7 +4,7 @@ The ten Tripo models supplied by the artist are used in the playable WebGL campa
 
 | Model | Use |
 | --- | --- |
-| U.S. soldier and German soldier | Separate uniforms, procedural running and firing poses, and carried props anchored to two hand landmarks on each mesh. The close-up meshes use 36,000 and 32,000 triangles with 2K base colour, the middle tier uses 11,500 and 10,800, and each distant mesh uses 2,000. |
+| U.S. soldier and German soldier | Separate uniforms, procedural running and firing poses, and carried props anchored to two hand landmarks on each mesh. Auto uses 36,000 and 32,000 triangles up close with 2K base colour. The middle tier uses 11,500 and 10,800 triangles and the distant tier uses 2,000 each. |
 | Higgins LCVP | Seven boats share the hull, with twelve passengers in two files on each boat. The bow opening fits an animated ramp. Rapier controls the landing. Three further mission boats share the hull and have their own cargo, lights, flags, waves and scripted routes. |
 | M4 Sherman and Kübelwagen | The Sherman wreck supplies health, ammunition and a single flare. The damaged car is farther inland. |
 | M2 mortar | Scenery near the inland casemate. |
@@ -33,3 +33,11 @@ Built on [the playable convoy revision](https://github.com/goddog8787/relay-zero
 The supplied military topographic map was rendered from the FBX and its base-color texture with an orthographic camera in Blender. The pause screen pairs the resulting WebP with the live six-stage chapter log. No extra 3D map is loaded during play.
 
 The existing ten in-world models, including their extra mesh levels, share a 117,348-byte ambient occlusion file. The bake samples 36 hemisphere rays per vertex against the corresponding original game mesh. The browser uses normalized vertex colors for the effect, so instances reuse the same data. Missing entries default to neutral lighting. The ocean uses the same wave spectrum for the water, boat motion and squad wakes.
+
+## Character close-ups
+
+High and Ultra start from the supplied 50,000-triangle Tripo exports for each soldier. Curved edge refinement concentrates the extra 30,000 triangles around the face, helmet and hands. This smooths the silhouettes while preserving the original UVs. The two meshes share a separate 90,682-byte ambient occlusion bake. Ultra streams 4096 × 4096 base colour over the 2K fallback. High limits these meshes to three visible characters per side, Ultra to five. Fast and Auto skip the new mesh and texture downloads on startup.
+
+The animation and shadow passes use the same forearm weights. The comparison views use the game shader with a fixed studio camera and lights. The boat image shows the WebGL scene with the HUD hidden.
+
+[Previous models](media/troops-old.jpg) · [Updated models](media/troops-new.jpg) · [Face detail](media/troops-faces.jpg) · [On board](media/troops-boat.jpg)

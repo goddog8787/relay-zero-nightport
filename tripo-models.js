@@ -5,9 +5,10 @@ import {beachSurface} from './terrain.js';
 
 // Baked hemispherical visibility for the shipped GLBs. One byte per vertex,
  // shared across instances and poses. Never hold up spawning for a shading file.
-let ambient;
+const ambient={};
 function shade(part,key){
-  if(!ambient)ambient=fetch(new URL('./assets/ambient.bin',import.meta.url).href)
+  const file=key.endsWith('-detail')?'./assets/tripo/detail-ao.bin':'./assets/ambient.bin';
+  ambient[file]??=fetch(new URL(file,import.meta.url).href)
     .then(r=>{if(!r.ok)throw new Error('AO');return r.arrayBuffer();})
     .then(buffer=>{
       const map=new Map(),infile=new DataView(buffer),decoder=new TextDecoder();
@@ -25,7 +26,7 @@ function shade(part,key){
   const rgb=new Uint8Array(3*n).fill(255);
   const color=new T.BufferAttribute(rgb,3,true);
   geometry.setAttribute('color',color);part.material.vertexColors=true;
-  ambient.then(cache=>{
+  ambient[file].then(cache=>{
     const data=cache?.get(key+'#'+n);
     if(!data)return;
     for(let i=0;i<n;i++){
@@ -39,7 +40,7 @@ function shade(part,key){
 }
 
 export async function loadModel(key){
-  const priority=({ally:0,guard:0,craft:0,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
+  const priority=({ally:0,guard:0,craft:0,'ally-detail':1,'guard-detail':3,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
   const {scene}=await schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/tripo/'+key+'.glb',import.meta.url).href),priority);
   scene.traverse(part=>{
     if(!part.isMesh)return;
