@@ -5,8 +5,8 @@
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=atlas8">
-<link rel="stylesheet" href="./desktop.css?v=atlas8">
+<link rel="stylesheet" href="./omaha.css?v=tide9">
+<link rel="stylesheet" href="./desktop.css?v=tide9">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -68,7 +68,7 @@
     <div class="pc sections"><button class="outline" aria-pressed="true" id="visualTab" data-t="display" type="button">Display &amp; gameplay</button><button class="outline" id="touchTab" type="button" aria-pressed="false" data-t="touchTab">Touch controls</button></div>
     <div class="fields">
       <label for="language" data-t="language">Language</label><select id="language"><option value="en">English</option><option value="zh">繁體中文</option></select>
-      <label for="quality" data-t="quality">Graphics</label><select id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="fast" data-t="fast">High FPS</option></select>
+      <label for="quality" data-t="quality">Graphics</label><select id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="ultra" data-t="ultra">Ultra</option><option value="fast" data-t="fast">High FPS</option></select>
       <label for="sound" data-t="sound">Audio</label><input id="sound" type="checkbox" checked>
       <label for="sensitivity"><span data-t="sensitivity">Look sensitivity</span><output class="pc" id="senseRead" for="sensitivity"></output></label><input id="sensitivity" type="range" min="35" max="225" step="5" value="100">
       <label for="gyro" data-t="gyro">Gyroscope</label><select id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
@@ -133,42 +133,43 @@
 <script type="importmap">
 {
   "imports": {
-    "./visibility.js": "./visibility.js?v=atlas8",
-    "./jobs.js": "./jobs.js?v=atlas8",
-    "./spray.js": "./spray.js?v=atlas8",
-    "./swell.js": "./swell.js?v=atlas8",
-    "./pacing.js": "./pacing.js?v=atlas8",
-    "./touch-layout.js": "./touch-layout.js?v=atlas8",
-    "./beach-fallback.js": "./beach-fallback.js?v=atlas8",
-    "./beach-props.js": "./beach-props.js?v=atlas8",
-    "./tripo-models.js": "./tripo-models.js?v=atlas8",
-    "./terrain.js": "./terrain.js?v=atlas8",
-    "./battlefield.js": "./battlefield.js?v=atlas8",
-    "./beach.js": "./beach.js?v=atlas8",
-    "./convoy.js": "./convoy.js?v=atlas8",
-    "./harbor-lights.js": "./harbor-lights.js?v=atlas8",
-    "./campaign.js": "./campaign.js?v=atlas8",
-    "./carried-prop.js": "./carried-prop.js?v=atlas8",
-    "./crossing-audio.js": "./crossing-audio.js?v=atlas8",
-    "./crossing.js": "./crossing.js?v=atlas8",
-    "./flotation.js": "./flotation.js?v=atlas8",
-    "./garrison.js": "./garrison.js?v=atlas8",
-    "./gyro.js": "./gyro.js?v=atlas8",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=atlas8",
-    "./harbor-layout.js": "./harbor-layout.js?v=atlas8",
-    "./harbor-render.js": "./harbor-render.js?v=atlas8",
-    "./infantry.js": "./infantry.js?v=atlas8",
-    "./launch-canvas.js": "./launch-canvas.js?v=atlas8",
-    "./launch-render.js": "./launch-render.js?v=atlas8",
-    "./littoral.js": "./littoral.js?v=atlas8",
-    "./mission.js": "./mission.js?v=atlas8",
-    "./omaha-text.js": "./omaha-text.js?v=atlas8",
-    "./physics.js": "./physics.js?v=atlas8",
-    "./strand-canvas.js": "./strand-canvas.js?v=atlas8",
-    "./strand-render.js": "./strand-render.js?v=atlas8"
+    "./footpaths.js": "./footpaths.js?v=tide9",
+    "./visibility.js": "./visibility.js?v=tide9",
+    "./jobs.js": "./jobs.js?v=tide9",
+    "./spray.js": "./spray.js?v=tide9",
+    "./swell.js": "./swell.js?v=tide9",
+    "./pacing.js": "./pacing.js?v=tide9",
+    "./touch-layout.js": "./touch-layout.js?v=tide9",
+    "./beach-fallback.js": "./beach-fallback.js?v=tide9",
+    "./beach-props.js": "./beach-props.js?v=tide9",
+    "./tripo-models.js": "./tripo-models.js?v=tide9",
+    "./terrain.js": "./terrain.js?v=tide9",
+    "./battlefield.js": "./battlefield.js?v=tide9",
+    "./beach.js": "./beach.js?v=tide9",
+    "./convoy.js": "./convoy.js?v=tide9",
+    "./harbor-lights.js": "./harbor-lights.js?v=tide9",
+    "./campaign.js": "./campaign.js?v=tide9",
+    "./carried-prop.js": "./carried-prop.js?v=tide9",
+    "./crossing-audio.js": "./crossing-audio.js?v=tide9",
+    "./crossing.js": "./crossing.js?v=tide9",
+    "./flotation.js": "./flotation.js?v=tide9",
+    "./garrison.js": "./garrison.js?v=tide9",
+    "./gyro.js": "./gyro.js?v=tide9",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=tide9",
+    "./harbor-layout.js": "./harbor-layout.js?v=tide9",
+    "./harbor-render.js": "./harbor-render.js?v=tide9",
+    "./infantry.js": "./infantry.js?v=tide9",
+    "./launch-canvas.js": "./launch-canvas.js?v=tide9",
+    "./launch-render.js": "./launch-render.js?v=tide9",
+    "./littoral.js": "./littoral.js?v=tide9",
+    "./mission.js": "./mission.js?v=tide9",
+    "./omaha-text.js": "./omaha-text.js?v=tide9",
+    "./physics.js": "./physics.js?v=tide9",
+    "./strand-canvas.js": "./strand-canvas.js?v=tide9",
+    "./strand-render.js": "./strand-render.js?v=tide9"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=atlas8"></script>
+<script type="module" src="./campaign.js?v=tide9"></script>
 </body>
 </html>

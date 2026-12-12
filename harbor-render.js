@@ -45,13 +45,15 @@ export function createHarbor(scene) {
     canvas:standard('#a49674',.98,0,concrete),rope:standard('#9f8c68',.98),dark:standard('#262f2c',.91),roof:standard('#67797a',.59,.43),
     lamp:new T.MeshBasicMaterial({color:'#ffcf85'}),side:standard('#bfc2b0',.75,0,concrete)
   };
+  const masonry={value:0};
   // Project run-off in world space to keep stains continuous across separate forms.
   for(const m of [mats.stone,mats.side]){
     m.color.multiplyScalar(.68);
     m.onBeforeCompile=shader=>{
+      shader.uniforms.masonry=masonry;
       shader.vertexShader='varying vec3 wall;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nwall=position;');
-      shader.fragmentShader='varying vec3 wall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.fragmentShader='uniform float masonry;varying vec3 wall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         vec2 wrap=vec2(wall.x+wall.z,wall.y);
         vec3 grit=texture2D(map,wrap*.47).rgb;
         float seep=texture2D(map,wrap*vec2(.85,.071)).r;
@@ -60,6 +62,25 @@ export function createHarbor(scene) {
         float line=1.-smoothstep(.004,.019,abs(fract(wall.y*2.3)-.5));
         diffuseColor.rgb*=grit*(.56+.58*stain)*mix(vec3(1.),vec3(.37,.334,.276),salt);
         diffuseColor.rgb*=1.-.34*line;
+        if(masonry>.5){
+          vec2 face=abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y)>.75?wall.xz:wrap;
+          vec3 aggregate=texture2D(map,face*2.63+grit.gb*.052).rgb;
+          float pores=smoothstep(.21,.50,aggregate.r);
+          diffuseColor.rgb*=mix(vec3(.42,.47,.49),vec3(1.06,1.03,.99),pores);
+          diffuseColor.rgb*=.76+.48*texture2D(map,face*vec2(.145,.21)).g;
+        }
+      `);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        if(masonry>.5){
+          vec3 wn=inverseTransformDirection(normal,viewMatrix);
+          vec2 plane=abs(wn.y)>.75?wall.xz:wrap;
+          vec2 pits=texture2D(map,plane*2.63+grit.gb*.052).rg-vec2(.54,.52);
+          vec3 axis=abs(wn.y)>.75?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),wn));
+          vec3 micro=axis*pits.x+cross(wn,axis)*(.6*grit.r-.31);
+          normal=normalize(normal+mat3(viewMatrix)*micro*.53);
+          roughnessFactor=mix(.53,.94,stain);
+        }
       `);
     };
   }
@@ -309,7 +330,7 @@ export function createHarbor(scene) {
     }`
   });
   const debris=new T.Points(grainGeo,dustMat);debris.frustumCulled=false;debris.renderOrder=2;scene.add(debris);
-  return {update(s){
+  return {detail(ultra){masonry.value=ultra?1:0;},update(s){
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;
     wheel.rotation.z=(s.phase==='gate'?s.control:raised)*Math.PI*6;

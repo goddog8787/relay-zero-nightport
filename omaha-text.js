@@ -1,4 +1,5 @@
 const en={
+  tipUltra:'Sky reflections, detailed fabric and higher resolution. Requires a capable GPU and may reduce FPS.',
   newPosition:'Pier viewpoint',clearDay:'Dawn',clearNight:'Moonlight',quickLook:'Look',quickMove:'Move',quickFire:'Fire',quickSignal:'Hold to signal',quickPause:'Orders',
   tipAuto:'Adapts resolution to frame time. Sustained slowdowns also reduce distant detail.',
   tipHigh:'Higher shadow resolution and more detailed close-ups. Best on a dedicated GPU.',
@@ -59,6 +60,7 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   routeHint:"Keep moving inland"
 };
 const zh={
+  ultra:'超高畫質',tipUltra:'加入環境反射、近景布料細節與更高解析度，耗電量較高，可能降低幀率。',
   newPosition:'碼頭觀察點',clearDay:'破曉',clearNight:'月夜',quickLook:'轉動視角',quickMove:'移動',quickFire:'開火',quickSignal:'按住回應',quickPause:'任務',
   chapter:'序章',full:'切換全螢幕',display:'畫面與遊戲',touchTab:'觸控設定',orders:'暫停並檢視任務',missionLog:'任務進度',
   desktopHelp:'跟著羅盤上的金色菱形前進。看到閃燈的船，對準燈光按住 E 回應。隨時按 Tab 暫停並查看任務。',

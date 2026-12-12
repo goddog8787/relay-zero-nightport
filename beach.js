@@ -106,7 +106,7 @@ export function createBeach(container,onLoss){
   function selectDetail(){
     const reduced=currentQuality==='fast'||(currentQuality==='auto'&&pace.level>=2);
     if(lite===reduced)return;
-    lite=reduced;coast.detail(lite);
+    lite=reduced;coast.detail(lite,currentQuality==='ultra');harbor.detail(currentQuality==='ultra');
     flotilla.setQuality(lite?'fast':currentQuality);
     renderer.shadowMap.needsUpdate=true;
   }
@@ -120,10 +120,14 @@ export function createBeach(container,onLoss){
 
     const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);
     const compact=matchMedia('(pointer: coarse)').matches;
-    const cap=quality==='fast'?.85:quality==='high'?(compact?1.48:1.85):(compact?1.03:1.26);
-    const budget=quality==='fast'?750000:quality==='high'?(compact?2150000:3300000):(compact?1100000:2000000);
-    baseRatio=Math.min(cap,devicePixelRatio,Math.sqrt(budget/(w*h)));applyScale();
-    const shadowSize=quality==='high'?(compact?1024:2048):(compact||quality==='fast')?512:1024;
+    const ultra=quality==='ultra';
+    const cap=ultra?(compact?2.1:2.5):quality==='fast'?.85:quality==='high'?(compact?1.48:1.85):(compact?1.03:1.26);
+    const budget=ultra?(compact?3686400:8294400):quality==='fast'?750000:quality==='high'?(compact?2150000:3300000):(compact?1100000:2000000);
+    const ratio=ultra?Math.max(compact?1:1.4,devicePixelRatio):devicePixelRatio;
+    baseRatio=Math.min(cap,ratio,Math.sqrt(budget/(w*h)),renderer.capabilities.maxTextureSize/Math.max(w,h));applyScale();
+    sun.shadow.normalBias=ultra?.016:.029;
+    sun.shadow.radius=ultra?2:1;
+    const shadowSize=ultra?Math.min(renderer.capabilities.maxTextureSize,compact?2048:3072):quality==='high'?(compact?1024:2048):(compact||quality==='fast')?512:1024;
     if(sun.shadow.mapSize.x!==shadowSize){
       sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(shadowSize,shadowSize);
     }
@@ -155,6 +159,11 @@ export function createBeach(container,onLoss){
     const q=Math.cos(camera.pitch+(camera.deckPitch??0));
     view.position.set(-x,y,z);
     coast.update(view,state);
+    if(currentQuality==='ultra'){
+      coast.lightProbe(renderer,night);
+      ambient.intensity=night?1.19:1.17;
+      sun.intensity=night?1.82:2.75;
+    }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
     flotilla.update(view,state);visibility.update(view,lite);
@@ -173,7 +182,7 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     if(state.time>shadowTick||state.time<shadowTick-.36){
-      shadowTick=state.time+(currentQuality==='fast'?.25:pace.level>1?.21:.128);
+      shadowTick=state.time+(currentQuality==='fast'?.25:pace.level>1?.21:currentQuality==='ultra'?.071:.128);
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);

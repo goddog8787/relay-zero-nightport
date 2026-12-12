@@ -280,7 +280,34 @@ export function buildCoast(scene,ready){
     if(alive)ready();
   }).catch(()=>{if(alive)ready();});
   const sandLite=sparseGrid(seabed,false),seaLite=sparseGrid(oceanGeo,true);
-  return {detail(lite){
+  // One filtered sky capture per lighting change. The lower hemisphere
+  // represents diffuse sand bounce. No reflection pass in the frame loop.
+  let probe=null,probeNight=null,probeFailed=false;
+  function releaseProbe(){
+    scene.environment=null;probe?.dispose();probe=null;probeNight=null;
+  }
+  function lightProbe(renderer,night){
+    if(probeFailed||probeNight===night||!cloud.image||!renderer.extensions.has('EXT_color_buffer_float'))return;
+    releaseProbe();
+    const dome=new T.Scene(),generator=new T.PMREMGenerator(renderer);
+    const material=new T.ShaderMaterial({uniforms:shared,side:T.BackSide,
+      vertexShader:worldVertex,fragmentShader:`varying vec3 wp;${atmosphere}
+      void main(){
+        vec3 dir=normalize(wp);
+        vec3 ground=mix(vec3(.16,.13,.095),vec3(.016,.021,.032),moonlit);
+        vec3 light=cloudLight(vec3(dir.x,abs(dir.y),dir.z));
+        gl_FragColor=vec4(mix(ground,light,smoothstep(-.23,.04,dir.y)),1.);
+      }`});
+    dome.add(new T.Mesh(sky.geometry,material));
+    try{
+      probe=generator.fromScene(dome,0,.1,700,{size:128});
+      scene.environment=probe.texture;scene.environmentIntensity=night?.98:.47;
+      probeNight=night;renderer.shadowMap.needsUpdate=true;
+    }catch{probeFailed=true;releaseProbe();}
+    finally{generator.dispose();material.dispose();}
+  }
+  return {lightProbe,detail(lite,ultra){
+    if(!ultra&&probe)releaseProbe();
     beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
     sand.anisotropy=cliff.anisotropy=lite?2:8;
   },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
@@ -298,6 +325,7 @@ export function buildCoast(scene,ready){
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
     }},
     dispose(){
+      releaseProbe();
       (beach.geometry===seabed?sandLite:seabed).dispose();
       (water.geometry===oceanGeo?seaLite:oceanGeo).dispose();
       alive=false;spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};

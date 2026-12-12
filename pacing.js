@@ -13,10 +13,11 @@ export function pacing(){
     fps=Math.round(frames*1000/total);
     frames=total=0;
     if(cool){cool--;return false;}
-    const down=preset==='high'?29:48;
+    const cinematic=preset==='high'||preset==='ultra';
+    const down=cinematic?29:48;
     bad=fps<down?bad+1:0;
-    good=fps>=(preset==='high'?48:57)?good+1:0;
-    const next=Math.max(0,Math.min(preset==='high'?1:3,level+(bad>=2?1:good>=5?-1:0)));
+    good=fps>=(cinematic?48:57)?good+1:0;
+    const next=Math.max(0,Math.min(preset==='ultra'?2:preset==='high'?1:3,level+(bad>=2?1:good>=5?-1:0)));
     if(next===level)return false;
     level=next;bad=good=0;cool=2;return true;
   }

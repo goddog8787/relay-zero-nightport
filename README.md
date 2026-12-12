@@ -78,3 +78,11 @@ Chromium, 1280 × 720, High FPS, matching scripted cameras, frames between shado
 | Moonlit sea | 166,178 | 95,898 |
 
 The title art is a render of the actual scene with a separate camera. The game runs in Three.js with WebGL 2 and Rapier. No streaming service or model generation API is required. Barlow Condensed is distributed under the SIL Open Font License in assets/Barlow-OFL.txt.
+
+## Seawall and Ultra update
+
+[Previous wall](media/seawall-before.jpg) · [Corrected wall](media/seawall-after.jpg) · [Ultra at night](media/seawall-ultra.jpg)
+
+All three images use the same camera at 58.2 seconds of simulated chapter time. The first two use Auto. The third shows Ultra. The guard on the right previously stood inside the wall. Actors now use a shared corner graph and a margin around solid scenery. Run `node tests/footpaths.mjs` to check the positions of both groups through the crossing, the seawall and the ridge. The test checks character origins against expanded footprints, not every animated vertex.
+
+Select Settings → Graphics → Ultra for higher internal resolution, closer shadow updates, extra material detail and more high-detail characters. The renderer filters the sky for indirect lighting on devices with floating-point color buffers. The maximum pixel budgets are 8,294,400 on desktop and 3,686,400 on touch displays. Actual resolution depends on the viewport, device pixel ratio, GPU limits and frame pacing. Auto remains the default.

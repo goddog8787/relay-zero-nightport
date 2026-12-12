@@ -17,7 +17,7 @@ try{
   for(const [id,value] of Object.entries(defaults))if(typeof stored[id]===typeof value)options[id]=stored[id];
 }catch{}
 if(!['en','zh'].includes(options.language))options.language='en';
-if(!['auto','high','fast'].includes(options.quality))options.quality='auto';
+if(!['auto','high','fast','ultra'].includes(options.quality))options.quality='auto';
 const words=[...document.querySelectorAll('[data-t],[data-t-aria]')].map(el=>[el,el.dataset.t??el.dataset.tAria,el.dataset.t?el.textContent:el.getAttribute('aria-label')]);
 const english=new Map(words.map(([,key,label])=>[key,label]));
 const t=(key,params)=>options.language==='en'&&english.has(key)?english.get(key):getText(options.language,key,params);
@@ -78,7 +78,7 @@ function updateSettings(){
   }
   ui.senseRead.value=ui.sensitivity.value+'%';
   ui.modeRead.textContent=t(options.veteran?'expert':'regular')+'  /  '+t(options.night?'clearNight':'clearDay');
-  ui.presetHelp.textContent=t(({auto:'tipAuto',fast:'tipFast',high:'tipHigh'})[options.quality]);
+  ui.presetHelp.textContent=t(({auto:'tipAuto',fast:'tipFast',high:'tipHigh',ultra:'tipUltra'})[options.quality]);
   if(mode==='paused'){updateHud();refreshOrders();}
   options.padding=Number(ui.padding.value);options.sensitivity=Number(ui.sensitivity.value);
   ui.stick.style.setProperty('--stick-size',clamp(options.stickSize,88,145)+'px');

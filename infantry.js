@@ -93,13 +93,21 @@ export function createInfantry(scene,ready) {
     mesh.receiveShadow=true;mesh.castShadow=name!=='Distant';mesh.customDepthMaterial=depth;
     scene.add(mesh);batches.push(mesh);return mesh;
   }
+  function detailSkin(key){
+    const hero=portraits[key]?.material,source=factions[key]?.[0].material;
+    if(!hero||!source)return;
+    const detail=quality==='ultra'?source.normalMap:null;
+    if(hero.normalMap!==detail){
+      hero.normalMap=detail;hero.normalScale.set(.43,-.43);hero.needsUpdate=true;
+    }
+  }
   function portrait(key){
     if(quality==='fast'||requested.has(key)||!factions[key])return;
     requested.add(key);
     loadModel(key+'-portrait').then(model=>{
       if(closed){discard(model);return;}
       portraits[key]=batch(key,'Portrait',model.getObjectByName('Close'));
-      scene.userData[key+'Portrait']=true;
+      detailSkin(key);scene.userData[key+'Portrait']=true;
     }).catch(()=>{requested.delete(key);});
   }
   for(const key of ['ally','guard']){
@@ -110,6 +118,7 @@ export function createInfantry(scene,ready) {
       new T.TextureLoader().load(new URL('./assets/tripo/'+key+'-normal.webp',import.meta.url).href,tex=>{
         if(closed){tex.dispose();return;}
         tex.flipY=false;skin.normalMap=tex;skin.normalScale.set(.48,-.48);skin.needsUpdate=true;
+        if(portraits[key])detailSkin(key);
       });
       factions[key]=pair;readyForFrames=Boolean(factions.guard&&factions.ally);
       if(readyForFrames){ready();portrait('ally');portrait('guard');}
@@ -117,7 +126,7 @@ export function createInfantry(scene,ready) {
   }
   return {
     get ready(){return readyForFrames;},
-    setQuality(q){quality=q;if(readyForFrames){portrait('ally');portrait('guard');}},
+    setQuality(q){quality=q;detailSkin('ally');detailSkin('guard');if(readyForFrames){portrait('ally');portrait('guard');}},
     begin(camera){
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -134,9 +143,9 @@ export function createInfantry(scene,ready) {
         foot.scale.set(.9+pace*.22,1,.71+pace*.73);foot.updateMatrix();
         shade.setMatrixAt(shade.count++,foot.matrix);
       }
-      const limit=(quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
-      const key=german?'guard':'ally',portraitLimit=quality==='high'?5.5:3.5;
-      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='high'?6:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
+      const limit=(quality==='ultra'?19:quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
+      const key=german?'guard':'ally',portraitLimit=quality==='ultra'?8:quality==='high'?5.5:3.5;
+      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?10:quality==='high'?6:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const width=.96+.07*Math.sin(seed*40);
       pose.scale.set(height*width,height,height);pose.updateMatrix();
