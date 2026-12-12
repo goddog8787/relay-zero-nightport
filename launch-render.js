@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
 import {fleet,boatPose,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
 
+import {surfaceGLSL} from './swell.js';
 import {beachSurface} from './mission.js';
 import {createInfantry} from './infantry.js';
 import {loadModel,discard} from './tripo-models.js';
@@ -100,7 +101,60 @@ function vignetteTexture(){
   }
   return new T.CanvasTexture(c);
 }
+// One short-lived batch of contact shadows and wakes for the wading squad.
+// Evaluate the sea spectrum at the vertices, never once per soldier per pixel.
+function wakeBatch(scene){
+  const grid=new T.PlaneGeometry(1.7,1.9,4,4);
+  grid.rotateX(-Math.PI/2);
+  const footprint=new T.InstancedBufferAttribute(new Float32Array(4*96),4);
+  footprint.setUsage(T.DynamicDrawUsage);grid.setAttribute('footprint',footprint);
+  const uniforms={clock:{value:0},night:{value:0}};
+  const mat=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`attribute vec4 footprint;
+      varying vec2 delta;varying float life;varying float weight;
+      uniform float clock;
+      void main(){
+        vec3 wp=vec3(footprint.x,.1,footprint.y)+position;
+        float shoal=.54+.46*clamp((-wp.z+1.)/23.,0.,1.);
+        vec2 slope=vec2(0.);
+        ${surfaceGLSL}
+        life=fract(footprint.w+clock*1.95);
+        delta=position.xz;
+        weight=smoothstep(-.04,.09,wp.y-footprint.z);
+        wp.y+=.018;
+        gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+      }`,
+    fragmentShader:`varying vec2 delta;varying float life;varying float weight;
+      uniform float night;
+      void main(){
+        vec2 p=delta+vec2(.11*sin(life*6.28),life*.20);
+        float r=length(p*vec2(1.,.89));
+        float rings=1.-smoothstep(.006,.126,abs(r-.11-.50*life));
+        float foam=.63*rings*(1.-life)*(.67+.33*sin(p.x*57.+sin(39.*p.y)));
+        float dark=.72*(1.-smoothstep(.07,.62,length(delta)));
+        gl_FragColor=vec4(mix(vec3(.013,.037,.048),mix(vec3(.79,.9,.88),vec3(.2,.28,.36),night),smoothstep(.01,.22,foam)),weight*max(dark,foam));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const batch=new T.InstancedMesh(grid,mat,96);
+  batch.name='Wading wakes';batch.frustumCulled=false;batch.renderOrder=2;
+  const transform=new T.Matrix4();
+  for(let i=0;i<96;i++)batch.setMatrixAt(i,transform);
+  scene.add(batch);
+  return {
+    begin(state){batch.count=0;uniforms.clock.value=state.time;uniforms.night.value=Number(!!state.night);},
+    add(a,id,camera){
+      if(a.z>4||a.z< -18||a.y>.38||(camera.position.x+a.x)**2+(camera.position.z-a.z)**2>30**2)return;
+      footprint.setXYZW(batch.count++,-a.x,a.z,a.y,id*.619);
+    },
+    end(){batch.visible=batch.count>0;if(batch.visible)footprint.needsUpdate=true;}
+  };
+}
+
 export function createLaunches(scene,ready){
+  const wakes=wakeBatch(scene);
   const infantry=createInfantry(scene,ready);
   const hull=hullModel(),atlas=painted('crew-views.webp');
   atlas.wrapS=atlas.wrapT=T.ClampToEdgeWrapping;
@@ -138,7 +192,7 @@ export function createLaunches(scene,ready){
   let renderConvoy;
   function update(camera,state){
     if(state.convoy){renderConvoy??=harborLights(scene,boats[0].timber);renderConvoy(state);}else if(renderConvoy)renderConvoy(state);
-    const time=state.time;leadBulb.visible=state.phase==='boat'&&!state.leadReplied&&Math.sin(time*6)>-.2;infantry.begin(camera);
+    const time=state.time;leadBulb.visible=state.phase==='boat'&&!state.leadReplied&&Math.sin(time*6)>-.2;infantry.begin(camera);wakes.begin(state);
     boats.forEach(({root,crew,ramp},id)=>{
       const p=boatPose(fleet[id],time,state);
       root.position.set(-p.x,p.y,p.z);
@@ -151,6 +205,7 @@ export function createLaunches(scene,ready){
           const base=deckPoint(p,local.x,passengerFoot(p,local,beachSurface),local.z);
           const march=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
           const a=march??base;
+          if(local.off>.9||march)wakes.add(a,i+id*12,camera);
           const aisle=id===0&&i===0&&!march?1-local.off:0;
           const stoop=local.fall*.8+Math.max(0,local.bend)+.48*aisle;
           const glance=.22*Math.sin(i*2.4+id);
@@ -180,7 +235,7 @@ export function createLaunches(scene,ready){
       if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*1.43,.08-.12*a.firing,1.67,time*7+i,a.pace,a.brace,.12*Math.sin(time+i),170+i,true,a.firing);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
-    infantry.end();
+    infantry.end();wakes.end();
     smoke.forEach((s,i)=>{
       const u=(time*.068+(i%4)*.25)%1,lane=Math.floor(i/4);
       s.position.set(14.5-u*2.4,1.45+u*4.4,10+.32*Math.sin(time*.4+i));

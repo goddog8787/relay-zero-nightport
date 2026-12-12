@@ -54,3 +54,25 @@ cull.dispose();
 assert.equal(surfaceGLSL.split('slope+=').length-1,5);
 for(let i=0;i<600;i++)assert.ok(Math.abs(waveHeight(i/13,-i/8,i/30)-.1)<.7);
 console.log('Frame pacing, recovery, queue priority, failed jobs, camera reversal and wave bounds passed.');
+
+// Both index buffers must cover the complete domain, share attributes and
+// preserve triangle winding. Switching presets should leave no cracks.
+const {sparseGrid}=await import('../strand-render.js');
+for(const [w,h,water] of [[210,100,false],[204,142,true]]){
+  const source=new T.PlaneGeometry(840,260,w,h).rotateX(-Math.PI/2);
+  const coarse=sparseGrid(source,water);
+  assert.equal(coarse.attributes.position,source.attributes.position);
+  assert.ok(coarse.index.count<source.index.count*.48);
+  const idx=coarse.index.array,n=source.attributes.position.count;
+  let area=0;
+  for(let k=0;k<idx.length;k+=3){
+    const [a,b,c]=idx.subarray(k,k+3);
+    assert.ok(Math.max(a,b,c)<n);
+    const col=i=>i%(w+1),row=i=>Math.floor(i/(w+1));
+    const twice=(row(b)-row(a))*(col(c)-col(a))-(row(c)-row(a))*(col(b)-col(a));
+    assert.ok(twice>0);area+=twice;
+  }
+  assert.equal(area,2*w*h);
+  source.dispose();coarse.dispose();
+}
+console.log('Reduced sand and ocean grids preserve coverage and winding.');

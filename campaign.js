@@ -35,6 +35,35 @@ const gyro=createGyro({
   apply:(x,y)=>{turn(x*options.sensitivity/100,y*options.sensitivity/100);},
   status:key=>{lastGyro=key;ui.gyroStatus.textContent=t(key);}
 });
+const phases=['boat','wall','gate','head','quay','convoy'];
+let pauseAt=-Infinity,locked=false,tipKey='';
+function groupSettings(touch){
+  ui.settings.dataset.touch=String(touch);
+  ui.touchTab.setAttribute('aria-pressed',touch);
+  ui.visualTab.setAttribute('aria-pressed',!touch);
+}
+groupSettings(false);
+ui.touchTab.onclick=()=>groupSettings(true);
+ui.visualTab.onclick=()=>groupSettings(false);
+ui.expand.hidden=!document.fullscreenEnabled;
+document.addEventListener('fullscreenchange',()=>ui.expand.setAttribute('aria-pressed',Boolean(document.fullscreenElement)));
+ui.expand.onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{ui.expand.hidden=true;}
+};
+function refreshOrders(){
+  if(!state)return;
+  const stage=phases.indexOf(state.phase);
+  ui.missionStamp.textContent=time(state.time)+'   /   '+t(state.veteran?'expert':'regular')+'   /   '+t(options.night?'clearNight':'clearDay');
+  ui.chapters.replaceChildren(...phases.map((phase,i)=>{
+    const li=document.createElement('li');li.textContent=t(phase+'Act');
+    li.className=stage<0||i<stage?'done':i===stage?'active':'';
+    return li;
+  }));
+  ui.currentOrder.textContent=ui.objective.textContent;
+}
 function updateSettings(){
   document.documentElement.lang=options.language==='zh'?'zh-Hant':'en';
   document.title=options.language==='zh'?'奧馬哈：天光初現':'FIRST LIGHT | Omaha, 1944';
@@ -47,6 +76,10 @@ function updateSettings(){
     if(control.type==='checkbox')control.checked=options[id];
     else control.value=String(options[id]);
   }
+  ui.senseRead.value=ui.sensitivity.value+'%';
+  ui.modeRead.textContent=t(options.veteran?'expert':'regular')+'  /  '+t(options.night?'clearNight':'clearDay');
+  ui.presetHelp.textContent=t(({auto:'tipAuto',fast:'tipFast',high:'tipHigh'})[options.quality]);
+  if(mode==='paused'){updateHud();refreshOrders();}
   options.padding=Number(ui.padding.value);options.sensitivity=Number(ui.sensitivity.value);
   ui.stick.style.setProperty('--stick-size',clamp(options.stickSize,88,145)+'px');
   ui.stick.style.setProperty('--stick-inset',clamp(options.stickInset,0,16)+'vw');
@@ -60,7 +93,7 @@ for(const id of Object.keys(defaults)){
     if(id==='sound'&&!options.sound)soundscape?.mute();
     if(id==='gyro'&&options.gyro==='on')gyro.enable({gesture:true});
     if(id==='gyro'&&options.gyro==='off'){gyro.stop();lastGyro='';}
-    updateSettings();renderer?.resize(options.quality);
+    updateSettings();if(id==='quality')renderer?.resize(options.quality);
     if(id==='quality'&&renderer){
       if(mode==='play')enableGpu();
     }
@@ -119,7 +152,7 @@ for(const dialog of document.querySelectorAll('dialog')){
   dialog.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>close(dialog)));
   dialog.addEventListener('cancel',event=>{
     event.preventDefault();
-    if(dialog===ui.paused){resume();return;}
+    if(dialog===ui.paused){if(performance.now()-pauseAt>220)resume();return;}
     if(dialog!==ui.result)close(dialog);
   });
 }
@@ -200,12 +233,13 @@ function begin(userGesture){
 }
 function pause(){
   if(mode!=='play')return;
+  pauseAt=performance.now();updateHud();refreshOrders();
   resetInput();setMode('paused');if(document.pointerLockElement)document.exitPointerLock();
   ui.photoStatus.hidden=true;show(ui.paused);
 }
 function resume(){
   if(!state||state.phase==='done')return;
-  if(ui.paused.open)ui.paused.close();readyAudio();resetInput();setMode('play');gesture=true;requestLock();
+  if(ui.paused.open)ui.paused.close();before=performance.now();readyAudio();resetInput();setMode('play');gesture=true;requestLock();
   if(!renderer.hardware)enableGpu();
 }
 function menu(){
@@ -287,22 +321,54 @@ bindHeld(ui.aim,e=>{aimed=!aimed;aimX=e.clientX;aimY=e.clientY;},e=>{
 heldLook(ui.assist,on=>{if(on&&ui.assist.dataset.flare==='true')flarePress=true;else touchAct=on;});
 heldLook(ui.fire,on=>{touchFire=on;});
 bindHeld(ui.steady,()=>{touchSteady=true;},null,()=>{touchSteady=false;});
-ui.viewport.addEventListener('pointerdown',e=>{
+// PointerDown/Up only report the first and last held mouse buttons.
+// Mouse events keep the two buttons independent when the user chords them.
+let buttonTime=-Infinity,lockX=0,lockY=0;
+document.addEventListener('mousedown',e=>{
+  if(!document.pointerLockElement){lockX=e.clientX;lockY=e.clientY;}
+},true);
+ui.viewport.addEventListener('mousedown',e=>{
   if(mode!=='play'||mobile)return;
+  e.preventDefault();buttonTime=e.timeStamp;
   if(e.button===0){mouseFire=true;if(!document.pointerLockElement){gesture=true;requestLock();}}
-  if(e.button===2){mouseAim=true;lookDrag=e.pointerId;lastX=e.clientX;lastY=e.clientY;}
+  if(e.button===2)mouseAim=true;
+  if(e.button===1||e.button===2){lookDrag=e.button;lastX=e.clientX;lastY=e.clientY;}
 });
 ui.viewport.addEventListener('contextmenu',e=>e.preventDefault());
-function endMouse(e){if(e.button===2||e.type==="pointercancel")mouseAim=false;if(e.button===0||e.type==='pointercancel')mouseFire=false;if(e.pointerId===lookDrag)lookDrag=null;}
-window.addEventListener('pointerup',endMouse);window.addEventListener('pointercancel',endMouse);
-window.addEventListener('blur',resetInput);
-document.addEventListener('pointermove',e=>{
+window.addEventListener('mouseup',e=>{
+  buttonTime=e.timeStamp;
+  if(e.button===2)mouseAim=false;
+  if(e.button===0)mouseFire=false;
+  if(e.button===lookDrag)lookDrag=null;
+});
+window.addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')resetInput();});
+window.addEventListener('blur',()=>{if(!mobile&&mode==='play')pause();else resetInput();});
+document.addEventListener('pointerlockchange',()=>{
+  const wasLocked=locked;
+  locked=document.pointerLockElement===ui.viewport;
+  if(wasLocked&&!locked&&!mobile&&mode==='play')pause();
+});
+document.addEventListener('mousemove',e=>{
   if(mode!=='play'||mobile)return;
-  if(document.pointerLockElement)moveLook(e.movementX,e.movementY);
-  else if(e.pointerId===lookDrag){moveLook(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}
+  if(document.pointerLockElement){
+    const x=e.movementX,y=e.movementY;
+    if(!x&&!y)return;
+    // Some locked cursors warp to the window origin on mouse-button changes.
+    // Ignore only the first implausible origin delta, preserving normal drags.
+    const fromLockPoint=Math.abs(x+lockX)<2&&Math.abs(y+lockY)<2;
+    const warp=(fromLockPoint||e.timeStamp-buttonTime<100)&&!e.clientX&&!e.clientY&&!e.buttons&&
+      x<=0&&y<=0&&(Math.abs(x)>innerWidth*.23||Math.abs(y)>innerHeight*.23);
+    buttonTime=-Infinity;
+    if(!warp)moveLook(x,y);
+  }
+  else if(lookDrag!==null){moveLook(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}
 });
 document.addEventListener('keydown',e=>{
+  if(mode==='title'&&e.code==='Enter'&&!e.repeat&&e.target===document.body&&!document.querySelector('dialog[open]')){
+    e.preventDefault();launch(e);return;
+  }
   if(mode!=='play')return;
+  if(e.code==='Tab'&&!mobile){e.preventDefault();if(!e.repeat)pause();return;}
   if(e.code==='Escape'){e.preventDefault();pause();return;}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(!e.repeat&&e.code==='KeyX')flarePress=true;
@@ -344,12 +410,52 @@ ui.saveStill.addEventListener('click',async()=>{
   }catch{ui.photoStatus.textContent=t('photoFailed');}
   finally{ui.saveStill.disabled=false;}
 });
+ui.pauseControls.addEventListener('click',()=>show(ui.controls,ui.paused));
 ui.pauseSettings.addEventListener('click',()=>show(ui.settings,ui.paused));
 ui.resume.addEventListener('click',resume);
 ui.leave.addEventListener('click',menu);
 ui.resultMenu.addEventListener('click',menu);
+// Relative heading in the fictional chapter: zero faces inland.
+for(let i=-2;i<=10;i++){
+  const mark=document.createElement('b');mark.style.left=i*108+'px';
+  mark.textContent=['S','SW','W','NW','N','NE','E','SE'][(i+8)%8];
+  ui.bearing.append(mark);
+}
+function compass(angle){
+  if(mobile)return;
+  const turns=camera.yaw/(Math.PI*2);
+  ui.bearing.style.transform='translate3d('+(-864*(turns-Math.floor(turns)))+'px,0,0)';
+  ui.heading.hidden=angle==null;
+  if(angle!=null)ui.heading.style.left=(50+clamp(angle*43,-45,45))+'%';
+}
+function quickKeys(s){
+  const index=phases.indexOf(s.phase);
+  ui.health.textContent=Math.ceil(Math.max(0,s.health));
+  ui.hud.dataset.stage=s.phase;
+  for(let i=0;i<phases.length;i++)ui.phaseStrip.children[i].className=i===index?'active':index<0||i<index?'complete':'';
+  const tag=[options.language,s.phase,s.convoy?.task,s.leadReplied,s.flareCharge,!!s.reloadUntil,s.ammo===0,document.pointerLockElement===ui.viewport].join();
+  if(tipKey===tag)return;
+  tipKey=tag;
+  const key=(code,text)=>{
+    const item=document.createElement('span'),cap=document.createElement('kbd');
+    cap.textContent=code;item.append(cap,t(text));return item;
+  };
+  const look=key(document.pointerLockElement===ui.viewport?'MOUSE':'MMB','quickLook');
+  const entries=[key('Tab','quickPause')];
+  if(s.phase==='boat'){
+    entries.push(look);
+    if(!s.leadReplied)entries.push(key('E','quickSignal'));
+  }else if(s.phase==='gate'||s.phase==='convoy'&&s.convoy?.task!=='guard'){
+    entries.push(key('WASD','quickMove'),key('E','actButton'));
+  }else if(index>=0){
+    entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'));
+    if(s.flareCharge)entries.push(key('X','flare'));
+  }
+  ui.tips.replaceChildren(...entries);
+}
 function updateHud(){
   const s=state,p=objective(s),phase=s.phase==='done'?'won':s.phase;
+  if(!mobile)quickKeys(s);
   ui.act.textContent=t(phase+'Act');
   ui.objective.textContent=t(phase+'Objective',{goal:shoreGoal(s)});
   if(phase==='wall'&&s.waypoint>=2&&shoreCount(s)>=shoreGoal(s))ui.objective.textContent=t('reachWall');
@@ -429,7 +535,9 @@ function marker(){
   if(quayFight||shoreFight||(state.phase==='head'&&state.waypoint>0&&ridgeCount(state)<ridgeGoal(state))){
     const troops=defenders(state);
     const alive=(quayFight?troops.slice(18):shoreFight?troops.slice(0,12):troops.slice(12,18)).filter(a=>a.active);
-    if(quayFight&&alive.length){p={...alive[0],label:'quayGuard'};guard=true;}
+    // A ship is not the current objective while the quay event is active.
+    // If scenery masks the entire cast, point back to a visible pier station.
+    if(quayFight)p=null;
     let least=Infinity;
     for(const a of alive){
       const distance=Math.hypot(a.x-state.x,a.z-state.z);
@@ -437,14 +545,20 @@ function marker(){
       least=distance;p={...a,label:quayFight?'quayGuard':shoreFight?'beachGuard':'ridgeGuard'};guard=true;
     }
   }
-  if(!p){ui.marker.hidden=true;return;}
+  if(quayFight&&!p){
+    const z=state.z<0?4:-4;
+    p={x:20,z,label:'newPosition'};
+  }
+  if(!p){compass(null);ui.marker.hidden=true;return;}
   const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight,bearing=hitAngle(p,state.x,state.z,camera.yaw);
   const m=project({x:p.x,z:p.z,y:((!guard&&p.y!=null)?p.y:walkingSurface(p.x,p.z)+1.45)},camera,w,h);
   const inside=!guard&&onObjective(state);
+  compass(inside?null:bearing);
   ui.marker.hidden=inside;
   if(inside)return;
   const onScreen=m&&m.x>=28&&m.x<=w-28;
-  ui.marker.style.left=(onScreen?clamp(m.x,50,w-50):bearing<0?57:w-57)+'px';
+  const inset=mobile?57:Math.min(120,w*.09);
+  ui.marker.style.left=(onScreen?clamp(m.x,inset,w-inset):bearing<0?inset:w-inset)+'px';
   ui.marker.style.top=(onScreen?clamp(m.y-(guard?30:p.y!=null?Math.min(52,h*.105):0),h*.23,h*.67):h*.44)+'px';
   ui.marker.firstElementChild.textContent=onScreen?'◇':bearing<0?'◀':'▶';
   const label=t(p.label);if(ui.marker.lastElementChild.textContent!==label)ui.marker.lastElementChild.textContent=label;
@@ -499,7 +613,7 @@ function frame(now){
   const x=(lr*Math.cos(camera.yaw)+fb*Math.sin(camera.yaw))/divisor;
   const z=(fb*Math.cos(camera.yaw)-lr*Math.sin(camera.yaw))/divisor;
   const events=[];
-  const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,reload:reloadPress,steady:keys.has('ShiftLeft')||touchSteady};
+  const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,reload:reloadPress,steady:keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSteady};
   const steps=Math.ceil(dt/(state.physics?1/45:.045));
   for(let i=0;i<steps;i++){
     events.push(...step(state,dt/steps,input));input.jump=input.reload=input.flare=false;

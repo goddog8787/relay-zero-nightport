@@ -16,12 +16,12 @@ export function shoreVisibility(scene){
   scene.children.forEach(add);
   const attached=e=>add(e.child);
   scene.addEventListener('childadded',attached);
-  function update(camera){
+  function update(camera,lite=false){
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const {mesh,matrices,colors,previous} of groups){
       if(!mesh.visible)continue;
       let changed=false,kept=0;
-      const radius=mesh.userData.shoreRadius,range=mesh.userData.shoreRange??260;
+      const radius=mesh.userData.shoreRadius,range=lite?(mesh.userData.shoreRange?22:72):(mesh.userData.shoreRange??260);
       const dest=mesh.instanceMatrix.array;
       sphere.radius=radius;
       for(let i=0;i<previous.length;i++){

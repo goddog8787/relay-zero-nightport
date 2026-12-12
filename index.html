@@ -4,26 +4,31 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
-<link rel="preload" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=dawn7">
+<link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="./omaha.css?v=atlas8">
+<link rel="stylesheet" href="./desktop.css?v=atlas8">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
 <main id="app" data-screen="title">
   <div id="viewport" aria-hidden="true"></div>
   <div id="cover" aria-hidden="true"></div>
-  <header id="mast"><span class="wordmark"><i></i> FIRST LIGHT</span><button id="settingsButton" class="outline" type="button" data-t="settings">Settings</button></header>
+  <header id="mast"><span class="wordmark"><i></i><svg class="pc crest" viewBox="0 0 56 56" fill="none" stroke="currentColor" aria-hidden="true">
+    <circle cx="28" cy="28" r="21" stroke-width="1.5"/><circle cx="28" cy="28" r="17" stroke-dasharray="1 3.45"/>
+    <path fill="currentColor" stroke="none" d="M28 0l5 23 23 5-23 5-5 23-5-23-23-5 23-5z"/><path fill="#20282a" stroke="none" d="M28 7v21h21L33 24zM7 28h21v21l-5-17z"/></svg>
+    <span class="oldName">FIRST LIGHT</span><span class="pc" data-t="chapter">Chapter Zero</span></span><button class="pc outline" id="expand" type="button" data-t-aria="full" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button><button id="settingsButton" class="outline" type="button" data-t="settings">Settings</button></header>
   <section id="home" aria-labelledby="name">
     <p class="eyebrow" data-t="titleDate">DOG GREEN · 6 JUNE 1944 · 06:30</p>
-    <h1 id="name">FIRST<br><em>LIGHT.</em></h1>
+    <h1 id="name">FIRST<br><em>LIGHT<span class="oldName">.</span></em></h1>
     <h2 data-t="subtitle">NEPTUNE VANGUARD</h2>
     <p class="intro" data-t="intro">Land with the 29th, break through to the ridge and signal three boats into port. A cable crew aboard the second boat carries the only link inland.</p>
-    <div class="actions"><button id="play" type="button" class="accent" data-t="play">Begin landing</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
+    <div class="actions"><button id="play" type="button" class="accent"><span data-t="play">Begin landing</span><kbd class="pc">Enter</kbd></button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
-  <footer id="homeFoot"><span data-t="shortGame">Single player · 3–5 min</span><span data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
+  <footer id="homeFoot"><span class="pc" id="modeRead"></span><span data-t="shortGame">Single player · 3–5 min</span><span class="oldName" data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
-    <div class="mission"><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
-    <div class="status"><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
+    <div class="pc" id="compass" aria-hidden="true"><div id="bearing"></div><i id="heading"></i></div>
+    <div class="mission"><div class="pc" id="phaseStrip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
+    <div class="status"><kbd class="pc">Esc</kbd><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
     <div id="frameMeter" hidden aria-hidden="true"></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
     <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">NEPTUNE VANGUARD</b></div>
@@ -33,7 +38,8 @@
     <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
     <div id="spoken" aria-live="polite"></div>
     <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
-    <div class="stress"><span data-t="condition">CONDITION</span><div><i id="nerve"></i></div></div>
+    <div class="pc" id="tips"></div>
+    <div class="stress"><b id="health" class="pc"></b><span data-t="condition">CONDITION</span><div><i id="nerve"></i></div></div>
     <div id="sectorStatus"><strong id="count">0 / 3</strong><span id="counterLabel"></span></div>
     <div id="flareMarks" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
     <div id="hitCompass" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -59,11 +65,12 @@
   </dialog>
   <dialog id="settings" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle" data-t="settings">Settings</h2>
+    <div class="pc sections"><button class="outline" aria-pressed="true" id="visualTab" data-t="display" type="button">Display &amp; gameplay</button><button class="outline" id="touchTab" type="button" aria-pressed="false" data-t="touchTab">Touch controls</button></div>
     <div class="fields">
       <label for="language" data-t="language">Language</label><select id="language"><option value="en">English</option><option value="zh">繁體中文</option></select>
       <label for="quality" data-t="quality">Graphics</label><select id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="fast" data-t="fast">High FPS</option></select>
       <label for="sound" data-t="sound">Audio</label><input id="sound" type="checkbox" checked>
-      <label for="sensitivity" data-t="sensitivity">Look sensitivity</label><input id="sensitivity" type="range" min="35" max="225" step="5" value="100">
+      <label for="sensitivity"><span data-t="sensitivity">Look sensitivity</span><output class="pc" id="senseRead" for="sensitivity"></output></label><input id="sensitivity" type="range" min="35" max="225" step="5" value="100">
       <label for="gyro" data-t="gyro">Gyroscope</label><select id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
       <label for="padding" data-t="padding">Extra joystick range</label><input id="padding" type="range" min="0" max="64" step="2" value="18">
       <label for="stickSize" data-t="stickSize">Joystick diameter</label><input id="stickSize" type="range" min="88" max="145" value="106">
@@ -73,6 +80,7 @@
       <label for="night" data-t="night">Moonlit lighting</label><input id="night" type="checkbox">
       <label for="motion" data-t="motion">Reduce camera shake</label><input id="motion" type="checkbox">
     </div>
+    <p id="presetHelp" class="pc"></p>
     <button id="customize" class="outline" type="button" data-t="customize">Customize touch controls</button>
     <p id="gyroStatus" role="status"></p><button class="accent" data-close type="button" data-t="done">Done</button>
   </dialog>
@@ -87,13 +95,18 @@
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd></dl>
-    <p data-t="controlHelp">Take the ridge, then reach the pier to guide three landing craft. Face the flashing boat and hold E or Signal to reply. Light the buoys, reconnect the cable and defend the pier. Earn stars by answering the lead boat, guiding each craft for 70% of its guidance time and finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
+    <p class="pc" data-t="desktopHelp">Watch the gold diamond on your compass. To answer a flashing boat, face its light and hold E. You can check your route with Tab.</p><p class="oldName" data-t="controlHelp">Take the ridge, then reach the pier to guide three landing craft. Face the flashing boat and hold E or Signal to reply. Light the buoys, reconnect the cable and defend the pier. Earn stars by answering the lead boat, guiding each craft for 70% of its guidance time and finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="paused" aria-labelledby="pauseTitle">
+    <section id="orders" class="pc">
+      <div class="chart" aria-hidden="true"></div>
+      <div class="log"><p class="eyebrow" data-t="missionLog">Mission log</p><ol id="chapters"></ol></div>
+      <p id="currentOrder"></p></section>
+    <p class="pc eyebrow" id="missionStamp"></p>
     <h2 id="pauseTitle" data-t="paused">Chapter paused</h2>
-    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save HUD-free photo</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save HUD-free photo</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
     <p id="photoStatus" role="status" hidden></p>
   </dialog>
   <dialog id="history" aria-labelledby="historyTitle">
@@ -120,42 +133,42 @@
 <script type="importmap">
 {
   "imports": {
-    "./visibility.js": "./visibility.js?v=dawn7",
-    "./jobs.js": "./jobs.js?v=dawn7",
-    "./spray.js": "./spray.js?v=dawn7",
-    "./swell.js": "./swell.js?v=dawn7",
-    "./pacing.js": "./pacing.js?v=dawn7",
-    "./touch-layout.js": "./touch-layout.js?v=dawn7",
-    "./beach-fallback.js": "./beach-fallback.js?v=dawn7",
-    "./beach-props.js": "./beach-props.js?v=dawn7",
-    "./tripo-models.js": "./tripo-models.js?v=dawn7",
-    "./terrain.js": "./terrain.js?v=dawn7",
-    "./battlefield.js": "./battlefield.js?v=dawn7",
-    "./beach.js": "./beach.js?v=dawn7",
-    "./convoy.js": "./convoy.js?v=dawn7",
-    "./harbor-lights.js": "./harbor-lights.js?v=dawn7",
-    "./campaign.js": "./campaign.js?v=dawn7",
-    "./carried-prop.js": "./carried-prop.js?v=dawn7",
-    "./crossing-audio.js": "./crossing-audio.js?v=dawn7",
-    "./crossing.js": "./crossing.js?v=dawn7",
-    "./flotation.js": "./flotation.js?v=dawn7",
-    "./garrison.js": "./garrison.js?v=dawn7",
-    "./gyro.js": "./gyro.js?v=dawn7",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=dawn7",
-    "./harbor-layout.js": "./harbor-layout.js?v=dawn7",
-    "./harbor-render.js": "./harbor-render.js?v=dawn7",
-    "./infantry.js": "./infantry.js?v=dawn7",
-    "./launch-canvas.js": "./launch-canvas.js?v=dawn7",
-    "./launch-render.js": "./launch-render.js?v=dawn7",
-    "./littoral.js": "./littoral.js?v=dawn7",
-    "./mission.js": "./mission.js?v=dawn7",
-    "./omaha-text.js": "./omaha-text.js?v=dawn7",
-    "./physics.js": "./physics.js?v=dawn7",
-    "./strand-canvas.js": "./strand-canvas.js?v=dawn7",
-    "./strand-render.js": "./strand-render.js?v=dawn7"
+    "./visibility.js": "./visibility.js?v=atlas8",
+    "./jobs.js": "./jobs.js?v=atlas8",
+    "./spray.js": "./spray.js?v=atlas8",
+    "./swell.js": "./swell.js?v=atlas8",
+    "./pacing.js": "./pacing.js?v=atlas8",
+    "./touch-layout.js": "./touch-layout.js?v=atlas8",
+    "./beach-fallback.js": "./beach-fallback.js?v=atlas8",
+    "./beach-props.js": "./beach-props.js?v=atlas8",
+    "./tripo-models.js": "./tripo-models.js?v=atlas8",
+    "./terrain.js": "./terrain.js?v=atlas8",
+    "./battlefield.js": "./battlefield.js?v=atlas8",
+    "./beach.js": "./beach.js?v=atlas8",
+    "./convoy.js": "./convoy.js?v=atlas8",
+    "./harbor-lights.js": "./harbor-lights.js?v=atlas8",
+    "./campaign.js": "./campaign.js?v=atlas8",
+    "./carried-prop.js": "./carried-prop.js?v=atlas8",
+    "./crossing-audio.js": "./crossing-audio.js?v=atlas8",
+    "./crossing.js": "./crossing.js?v=atlas8",
+    "./flotation.js": "./flotation.js?v=atlas8",
+    "./garrison.js": "./garrison.js?v=atlas8",
+    "./gyro.js": "./gyro.js?v=atlas8",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=atlas8",
+    "./harbor-layout.js": "./harbor-layout.js?v=atlas8",
+    "./harbor-render.js": "./harbor-render.js?v=atlas8",
+    "./infantry.js": "./infantry.js?v=atlas8",
+    "./launch-canvas.js": "./launch-canvas.js?v=atlas8",
+    "./launch-render.js": "./launch-render.js?v=atlas8",
+    "./littoral.js": "./littoral.js?v=atlas8",
+    "./mission.js": "./mission.js?v=atlas8",
+    "./omaha-text.js": "./omaha-text.js?v=atlas8",
+    "./physics.js": "./physics.js?v=atlas8",
+    "./strand-canvas.js": "./strand-canvas.js?v=atlas8",
+    "./strand-render.js": "./strand-render.js?v=atlas8"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=dawn7"></script>
+<script type="module" src="./campaign.js?v=atlas8"></script>
 </body>
 </html>

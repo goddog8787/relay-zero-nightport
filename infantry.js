@@ -34,7 +34,7 @@ export function animateShader(material,portrait=false){
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         float fabricRim=edge*edge*edge*smoothstep(-.2,.72,normal.y);
-        outgoingLight+=vec3(.14,.126,.10)*fabricRim*(.28+min(1.,outgoingLight.g*5.5));
+        outgoingLight+=vec3(.225,.231,.245)*fabricRim*(.18+min(1.,outgoingLight.g*6.5));
         #include <opaque_fragment>
       `);
     }
@@ -134,7 +134,7 @@ export function createInfantry(scene,ready) {
         foot.scale.set(.9+pace*.22,1,.71+pace*.73);foot.updateMatrix();
         shade.setMatrixAt(shade.count++,foot.matrix);
       }
-      const limit=(quality==='high'?15.5:quality==='fast'?7.5:11)*(camera.fov<54?1.48:1);
+      const limit=(quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
       const key=german?'guard':'ally',portraitLimit=quality==='high'?5.5:3.5;
       const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='high'?6:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');

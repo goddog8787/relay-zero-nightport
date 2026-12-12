@@ -27,3 +27,9 @@ OpenAI Codex assisted with programming, model processing, materials, testing and
 ## Dawn update
 
 Built on [the playable convoy revision](https://github.com/goddog8787/relay-zero-nightport/tree/ff4d98b683b34c2662f3e53347af91154140e289). The supplied Tripo characters and landing craft remain in use. The renderer now shares the sea spectrum between vertex displacement and hull buoyancy. Spray is a GPU particle effect. The sky uses an offline procedural cloud bake and real-time sun, moon and reflection shading. The added visibility pass filters static Tripo scenery, and the load queue prioritizes the crew and landing craft. These changes use WebGL and the existing Rapier integration.
+
+## Desktop edition
+
+The supplied military topographic map was rendered from the FBX and its base-color texture with an orthographic camera in Blender. The pause screen pairs the resulting WebP with the live six-stage chapter log. No extra 3D map is loaded during play.
+
+The existing ten in-world models, including their extra mesh levels, share a 117,348-byte ambient occlusion file. The bake samples 36 hemisphere rays per vertex against the corresponding original game mesh. The browser uses normalized vertex colors for the effect, so instances reuse the same data. Missing entries default to neutral lighting. The ocean uses the same wave spectrum for the water, boat motion and squad wakes.

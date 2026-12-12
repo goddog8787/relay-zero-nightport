@@ -56,3 +56,25 @@ The figures below show work submitted to WebGL in the same scripted Chromium sce
 | Looking out from the pier | 44 | 24 | 381,779 | 166,178 |
 
 Run `node tests/performance.mjs` for frame pacing, asset queue, visibility and wave checks. The baked hemisphere in `assets/dawn.webp` can be rebuilt with `tools/bake-clouds.cpp`. There is no native code dependency in the browser.
+
+## Desktop edition
+
+[Main screen](media/desktop-title.jpg) · [Shore gameplay](media/desktop-shore.jpg) · [Mission log](media/mission-log.jpg)
+
+Press Enter on the title screen to start. Hold the right mouse button to aim and press the left button to fire. If pointer lock is unavailable, drag with the middle button to look around or use the arrows. Press Esc or Tab during play to pause and review the six stages in the mission log. The compass uses the chapter's fictional coastline as its reference. The folded map is an illustration of the mission, not a navigational chart.
+
+For integrated graphics, try High FPS. Auto can switch between two water and terrain index buffers when frame time stays high. Both buffers use the same vertex attributes. The collision surface, input and mission clock are independent of this setting. The desktop High FPS shadow map is 512 × 512. High can use 2048 × 2048.
+
+### Desktop rendering workload
+
+Chromium, 1280 × 720, High FPS, matching scripted cameras, frames between shadow updates. These are triangle submissions from Three.js, not measured frame rates. The ship, surf and pier views use fixed camera positions for comparison.
+
+| View | Previous triangles | Desktop edition |
+| --- | ---: | ---: |
+| Landing craft | 632,862 | 464,115 |
+| Open water | 166,178 | 95,898 |
+| Surf | 227,680 | 156,968 |
+| Inland | 431,468 | 324,876 |
+| Moonlit sea | 166,178 | 95,898 |
+
+The title art is a render of the actual scene with a separate camera. The game runs in Three.js with WebGL 2 and Rapier. No streaming service or model generation API is required. Barlow Condensed is distributed under the SIL Open Font License in assets/Barlow-OFL.txt.

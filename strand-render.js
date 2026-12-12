@@ -27,7 +27,9 @@ const atmosphere=`
     float bloom=1./(1.+255.*(1.-facing));
     float core=smoothstep(.99980,.999946,facing);
     if(moonlit>.5)return sky*vec3(.101,.157,.26)+vec3(.44,.61,.87)*(.42*bloom+1.65*core);
-    vec3 solar=vec3(1.,.664,.325);
+    float haze=(1.-smoothstep(.015,.43,h))*(1.-smoothstep(.0,.56,1.-facing));
+    sky=mix(sky,vec3(.93,.73,.52),.30*haze);
+    vec3 solar=vec3(1.,.676,.38);
     return sky*vec3(1.05,.965,.878)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
@@ -41,6 +43,30 @@ const outputChunks=`
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 `;
+
+// Reuse the same vertex buffers. Preserve every playable sand sample and
+// every near-tide row. Reduce triangles outside the walkable area first.
+export function sparseGrid(source,water){
+  const {widthSegments:w,heightSegments:h}=source.parameters;
+  const pos=source.attributes.position,rows=[],cols=[],indices=[];
+  for(let i=0;i<=h;i++){
+    const z=pos.getZ(i*(w+1));
+    if(i===h||!(i%(water?(z< -75?4:z< -7?2:1):(z< -13||z>56?4:1))))rows.push(i);
+  }
+  for(let i=0;i<=w;i++){
+    const x=Math.abs(pos.getX(i));
+    if(i===w||!(i%(x>65?4:water||x>30?2:1)))cols.push(i);
+  }
+  for(let j=1;j<rows.length;j++)for(let i=1;i<cols.length;i++){
+    const top=rows[j-1]*(w+1),bottom=rows[j]*(w+1);
+    indices.push(top+cols[i-1],bottom+cols[i-1],top+cols[i],
+      bottom+cols[i-1],bottom+cols[i],top+cols[i]);
+  }
+  const reduced=new T.BufferGeometry();
+  for(const [k,v] of Object.entries(source.attributes))reduced.setAttribute(k,v);
+  reduced.setIndex(indices);
+  return reduced;
+}
 
 export function buildCoast(scene,ready){
   const cloud=imageMap('dawn.webp',true,true),sand=imageMap('strand.webp',true);
@@ -76,7 +102,7 @@ export function buildCoast(scene,ready){
     Object.assign(shader.uniforms,shared);
     shader.vertexShader='varying vec3 beachPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbeachPos=(modelMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 beachPos; uniform sampler2D field;\n'+atmosphere+shader.fragmentShader;
+    shader.fragmentShader='varying vec3 beachPos; uniform sampler2D field;uniform float clock;\n'+atmosphere+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 bp=beachPos.xz;
       float basin=texture2D(field,bp*.026).r*.63+texture2D(field,bp*.073+vec2(.32,.11)).r*.37;
@@ -105,7 +131,12 @@ export function buildCoast(scene,ready){
       vec3 N=normalize(vec3((texture2D(field,bp*.18).g-.5)*.10,1.,(texture2D(field,bp*.18).b-.5)*.10));
       vec3 reflected=reflect(-eye,N);
       float fresnel=pow(1.-max(dot(eye,N),0.),3.);
-      outgoingLight=mix(outgoingLight,cloudLight(reflected),(.12+.68*fresnel)*max(pools,wet*.48));
+      // A broad, moving break in the overcast. Keep the sky in shaded pools.
+      float cloudBand=texture2D(field,bp*vec2(.006,.012)+vec2(clock*.003,.42)).r;
+      float dawn=smoothstep(.29,.70,cloudBand);
+      outgoingLight*=mix(vec3(.62,.71,.83),vec3(1.11,1.05,.93),dawn);
+      vec3 wetSky=cloudLight(reflected);
+      outgoingLight=mix(outgoingLight,wetSky,(.14+.73*fresnel)*max(pools,wet*.55));
       #include <opaque_fragment>
     `);
   };
@@ -162,7 +193,12 @@ export function buildCoast(scene,ready){
       vec3 col=mix(body*(.75+.48*macro.r),env,f);
       float halfway=clamp(dot(n,normalize(eye+sunDir)),0.,1.);
       float glint=pow(halfway,mix(165.,510.,fade));
-      col+=vec3(2.55,1.84,1.04)*glint*(.39+.72*fade);
+      // Wide reflection from wind-roughened water, fine glints on short waves.
+      float sheen=pow(halfway,44.)*(.26+.56*grazing);
+      vec3 spec=mix(vec3(1.,.71,.43),vec3(.52,.75,1.),moonlit);
+      col+=spec*(glint*(1.18+2.2*fade)+sheen*.46);
+      float scatter=transmission*smoothstep(.015,.35,local.y+detail.y);
+      col+=vec3(.065,.23,.195)*scatter;
       float hullShade=0.,wake=0.,silhouette=0.;
       vec2 offset=eye.xz*clamp(1.24/max(.05,eye.y),0.,9.)+ripple*3.;
       if(abs(p.x)<52.&&p.y> -85.)for(int i=0;i<7;i++){
@@ -217,6 +253,7 @@ export function buildCoast(scene,ready){
       foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
       foam=max(foam,min(1.,churn*(.17+strands*1.75+.34*lace)));
       vec3 froth=mix(vec3(.44,.585,.65),vec3(1.1,1.02,.90),.48+.4*crest+.11*macro.r);
+      froth*=.74+.42*smoothstep(-.32,.40,dot(n,sunDir));
       col=mix(col,froth,foam);
       col=mix(col,vec3(.45,.48,.52),smoothstep(92.,373.,viewDist)*.63);
       col=mix(col,col*vec3(.28,.38,.55),moonlit)+glimmer*mix(.33,.88,moonlit);gl_FragColor=vec4(col,smoothstep(0.,.4,d+runup)*mix(.67,1.,smoothstep(.1,1.75,d+runup))*mix(.15,1.,smoothstep(-.15,.11,edgeWater)));
@@ -242,7 +279,11 @@ export function buildCoast(scene,ready){
     }
     if(alive)ready();
   }).catch(()=>{if(alive)ready();});
-  return {update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
+  const sandLite=sparseGrid(seabed,false),seaLite=sparseGrid(oceanGeo,true);
+  return {detail(lite){
+    beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
+    sand.anisotropy=cliff.anisotropy=lite?2:8;
+  },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
     spray.update(state);
     shared.wader.value.set(-state.x,state.z,state.phase==='wall'?state.move:0);
     shared.boatCount.value=state.convoy?state.convoy.index+1:0;
@@ -256,7 +297,10 @@ export function buildCoast(scene,ready){
       const p=boatPose(craft,state.time,state);
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
     }},
-    dispose(){alive=false;spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
+    dispose(){
+      (beach.geometry===seabed?sandLite:seabed).dispose();
+      (water.geometry===oceanGeo?seaLite:oceanGeo).dispose();
+      alive=false;spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
 }
 
 function makeBluff(scene,map){

@@ -3,12 +3,47 @@ import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
 import {beachSurface} from './terrain.js';
 
+// Baked hemispherical visibility for the shipped GLBs. One byte per vertex,
+ // shared across instances and poses. Never hold up spawning for a shading file.
+let ambient;
+function shade(part,key){
+  if(!ambient)ambient=fetch(new URL('./assets/ambient.bin',import.meta.url).href)
+    .then(r=>{if(!r.ok)throw new Error('AO');return r.arrayBuffer();})
+    .then(buffer=>{
+      const map=new Map(),infile=new DataView(buffer),decoder=new TextDecoder();
+      for(let offset=0;offset<buffer.byteLength;){
+        const len=infile.getUint8(offset),count=infile.getUint16(offset+1,true);
+        offset+=3;
+        const name=decoder.decode(new Uint8Array(buffer,offset,len));
+        offset+=len;
+        map.set(name,new Uint8Array(buffer,offset,count));offset+=count;
+      }
+      return map;
+    }).catch(()=>null);
+  const geometry=part.geometry,n=geometry.attributes.position.count;
+  if(geometry.attributes.color)return;
+  const rgb=new Uint8Array(3*n).fill(255);
+  const color=new T.BufferAttribute(rgb,3,true);
+  geometry.setAttribute('color',color);part.material.vertexColors=true;
+  ambient.then(cache=>{
+    const data=cache?.get(key+'#'+n);
+    if(!data)return;
+    for(let i=0;i<n;i++){
+      const v=data[i];
+      rgb[3*i]=Math.round(58+.77*v);
+      rgb[3*i+1]=Math.round(65+.745*v);
+      rgb[3*i+2]=Math.round(84+.67*v);
+    }
+    color.needsUpdate=true;
+  });
+}
+
 export async function loadModel(key){
   const priority=({ally:0,guard:0,craft:0,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
   const {scene}=await schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/tripo/'+key+'.glb',import.meta.url).href),priority);
   scene.traverse(part=>{
     if(!part.isMesh)return;
-    part.material.side=T.FrontSide;
+    part.material.side=T.FrontSide;shade(part,key);
     if(part.material.map)part.material.map.anisotropy=4;
   });
   return scene;

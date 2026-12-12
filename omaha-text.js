@@ -1,4 +1,9 @@
 const en={
+  newPosition:'Pier viewpoint',clearDay:'Dawn',clearNight:'Moonlight',quickLook:'Look',quickMove:'Move',quickFire:'Fire',quickSignal:'Hold to signal',quickPause:'Orders',
+  tipAuto:'Adapts resolution to frame time. Sustained slowdowns also reduce distant detail.',
+  tipHigh:'Higher shadow resolution and more detailed close-ups. Best on a dedicated GPU.',
+  tipFast:'Lighter water mesh and smaller shadows. Recommended for integrated graphics.',
+
   preparingPhoto:'Preparing still…',photoSaved:'PNG ready · {size}',photoFailed:'Could not create still. Try again.',
   reachWall:'Move up to the seawall',regular:'Regular',expert:'Veteran',personalBest:'Best time {time}',
   pierRamp:'Pier entrance',blueBuoy:'Blue buoy',amberBuoy:'Amber buoy',reel:'Cable reel',
@@ -54,6 +59,13 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   routeHint:"Keep moving inland"
 };
 const zh={
+  newPosition:'碼頭觀察點',clearDay:'破曉',clearNight:'月夜',quickLook:'轉動視角',quickMove:'移動',quickFire:'開火',quickSignal:'按住回應',quickPause:'任務',
+  chapter:'序章',full:'切換全螢幕',display:'畫面與遊戲',touchTab:'觸控設定',orders:'暫停並檢視任務',missionLog:'任務進度',
+  desktopHelp:'跟著羅盤上的金色菱形前進。看到閃燈的船，對準燈光按住 E 回應。隨時按 Tab 暫停並查看任務。',
+  tipAuto:'隨執行速度調整解析度。若持續掉幀，會自動降低遠景細節。',
+  tipHigh:'提高陰影解析度及近景人物細節，適合獨立顯示卡。',
+  tipFast:'簡化海面網格與陰影貼圖，適合內建顯示晶片。',
+
   saveStill:'儲存無介面截圖',preparingPhoto:'擷取畫面中…',photoSaved:'PNG 已產生 · {size}',photoFailed:'截圖失敗，請再試一次。',
   meter:'顯示幀率與渲染解析度',
   reachWall:'前往海堤與連隊會合',veteran:'老兵難度 · 下局生效',regular:'一般',expert:'老兵',personalBest:'最佳時間 {time}',
